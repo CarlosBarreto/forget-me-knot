@@ -53,7 +53,7 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get("X-Story-Token", "")
 
     def count(self):
-        self.service.limits.visit(self.headers.get("Fly-Client-IP") or self.client_address[0])
+        self.service.limits.visit(self.headers.get("Sprite-Client-Ip") or self.client_address[0])
 
     def body(self, limit) -> bytes:
         try:

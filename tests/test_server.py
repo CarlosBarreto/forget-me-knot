@@ -155,6 +155,12 @@ class Web(unittest.TestCase):
             codes = list(pool.map(lambda _: self.ask("GET", self.path)[0], range(120)))
         self.assertEqual(set(codes), {200})
 
+    def test_limit_is_per_visitor_behind_the_sprite_proxy(self):
+        def create(ip):
+            return self.ask("POST", "/api/events", EVENT, {"Sprite-Client-Ip": ip})[0]
+        codes = [create("10.0.0.1") for _ in range(9)]
+        self.assertEqual((codes[0], codes[-1], create("10.0.0.2")), (codes[0], 429, codes[0]))
+
     def test_page_is_versioned_and_escaped(self):
         page = self.ask("GET", "/", raw=True)[1].decode()
         self.assertNotIn("%V%", page)
