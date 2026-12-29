@@ -1,0 +1,136 @@
+import unittest
+
+from forget_me_knot.audio import RATE, cut, level, read_wav, seconds, silence, write_wav
+from forget_me_knot.editor import cut_episode, sentences
+from forget_me_knot.knots import find_knots, follow_up, loose_threads
+from forget_me_knot.models import Event, Story, Take, Word
+from forget_me_knot.phrases import join_names
+
+
+def story(sid, guest, text, approved=True, pace=0.4):
+    words = [Word(w, i * pace, (i + 0.9) * pace) for i, w in enumerate(text.split())]
+    return Story(sid, "t" * 24, guest, "2026-12-29", takes=[Take(sid + ".wav", len(words) * pace, words)],
+                 approved=approved)
+
+
+def event(*stories, lang="es", honorees=("Ana", "Luis"), kind="wedding"):
+    return Event("evento1", "x", kind, "La boda de Ana y Luis", list(honorees), lang, "2026-12-29",
+                 stories=list(stories))
+
+
+TRIP_A = "Fuimos todos a la playa de Mazunte en camión. Ana olvidó las maletas y nos dio un ataque de risa."
+TRIP_B = "Yo manejaba de noche. Cuando por fin llegamos a Mazunte llovía muchísimo y Luis cantaba."
+DANCE = "En la prepa bailaban danzón. El maestro Ernesto les puso diez y casi lloran."
+
+
+class Knots(unittest.TestCase):
+    def test_same_place_ties_two_stories(self):
+        knots = find_knots(event(story("a", "Sofía", TRIP_A), story("b", "Diego", TRIP_B), story("c", "Elena", DANCE)))
+        self.assertEqual([k.story_ids for k in knots], [["a", "b"]])
+        self.assertEqual(knots[0].topics[0], "Mazunte")
+
+    def test_honorees_and_guests_never_tie(self):
+        e = event(story("a", "Sofía", "Una tarde Ana llamó a Diego por teléfono."),
+                  story("b", "Diego", "Recuerdo que con Ana y Sofía comimos tacos."))
+        self.assertEqual(find_knots(e), [])
+
+    def test_misheard_name_still_ties(self):
+        e = event(story("a", "Sofía", "Llegamos juntos a Mazunte."), story("b", "Diego", "Nos perdimos en Masunte."))
+        self.assertEqual(len(find_knots(e)), 1)
+
+    def test_third_story_needs_the_same_words(self):
+        e = event(story("a", "Sofía", "Llegamos juntos a Mazunte."),
+                  story("b", "Diego", "Salimos de Mazunte hacia Oaxaca."),
+                  story("c", "Elena", "Comimos mole en Oaxaca."))
+        knots = find_knots(e)
+        self.assertEqual(sum(len(k.story_ids) for k in knots), 2)
+
+    def test_three_voices_one_moment(self):
+        e = event(*(story(i, i * 3, f"Aquella tarde en Mazunte pasó algo {w}.") for i, w in
+                    (("x", "raro"), ("y", "lindo"), ("z", "tremendo"))))
+        self.assertEqual([len(k.story_ids) for k in find_knots(e)], [3])
+
+    def test_unapproved_story_stays_private(self):
+        e = event(story("a", "Sofía", TRIP_A, approved=False), story("b", "Diego", TRIP_B))
+        self.assertEqual(find_knots(e), [])
+        self.assertNotIn("Sofía", [t["guest"] for t in loose_threads(e)])
+
+    def test_loose_thread_and_follow_up(self):
+        e = event(story("a", "Sofía", TRIP_A))
+        self.assertEqual(loose_threads(e), [{"word": "Mazunte", "guest": "Sofía"}])
+        self.assertIn("¿quién más", follow_up(e, e.stories[0]))
+        long = story("b", "Diego", TRIP_B + " " + TRIP_B + " " + TRIP_B)
+        self.assertIn("Mazunte", follow_up(e, long))
+
+
+class Editor(unittest.TestCase):
+    def test_episode_has_hosts_clips_and_reasons(self):
+        plan = cut_episode(event(story("a", "Sofía", TRIP_A), story("c", "Elena", DANCE), story("b", "Diego", TRIP_B)))
+        clips = [s for s in plan["segments"] if s["kind"] == "clip"]
+        self.assertEqual([c["story_id"] for c in clips], ["a", "b", "c"])
+        self.assertTrue(clips[0]["reason"].startswith("knot:Mazunte"))
+        self.assertEqual(clips[2]["reason"], "solo")
+        self.assertIn("Mazunte", plan["segments"][1]["text"])
+
+    def test_clip_is_the_guest_s_own_words(self):
+        plan = cut_episode(event(story("a", "Sofía", TRIP_A)))
+        clip = next(s for s in plan["segments"] if s["kind"] == "clip")
+        self.assertIn(clip["text"], TRIP_A)
+
+    def test_never_over_budget(self):
+        long = " ".join(["Aquel viaje fue larguísimo y nadie quería volver."] * 40)
+        for n in (1, 3, 12, 40):
+            plan = cut_episode(event(*(story(f"s{i}", f"Invitado{i}", long) for i in range(n))))
+            self.assertLessEqual(sum(s["seconds"] for s in plan["segments"]), 185, n)
+            clips = sum(s["kind"] == "clip" for s in plan["segments"])
+            self.assertEqual(clips + sum(s["reason"] == "no_room" for s in plan["skipped"]), n)
+
+    def test_endless_sentence_is_cut(self):
+        plan = cut_episode(event(story("a", "Sofía", " ".join(["palabra"] * 300))))
+        self.assertLessEqual(max(s["seconds"] for s in plan["segments"] if s["kind"] == "clip"), 40)
+
+    def test_unapproved_out_and_explained(self):
+        plan = cut_episode(event(story("a", "Sofía", TRIP_A, approved=False), story("c", "Elena", DANCE)))
+        self.assertNotIn("a", [s["story_id"] for s in plan["segments"]])
+        self.assertIn({"guest": "Sofía", "reason": "not_approved"}, plan["skipped"])
+
+    def test_empty(self):
+        self.assertEqual(cut_episode(event())["segments"], [])
+
+    def test_birthday_in_english(self):
+        e = event(story("a", "Rosa", "We drove to Oaxaca in a tiny car. Nobody slept."), lang="en",
+                  honorees=["Marta"], kind="birthday")
+        self.assertTrue(cut_episode(e)["segments"][1]["text"].startswith("Now, Rosa"))
+
+    def test_pause_splits_sentences(self):
+        self.assertEqual(len(sentences([Word("uno", 0, 1), Word("dos", 3, 4)])), 2)
+
+    def test_names(self):
+        self.assertEqual(join_names(["Ana", "Luis", "Iván"], "es"), "Ana, Luis e Iván")
+
+
+class Audio(unittest.TestCase):
+    def test_round_trip_and_cut(self):
+        tone = level(read_wav(write_wav(silence(3))))
+        self.assertAlmostEqual(seconds(tone), 3, 2)
+        self.assertAlmostEqual(seconds(cut(tone, 1, 2)), 1.24, 2)
+
+    def test_resamples(self):
+        import io
+        import wave
+        out = io.BytesIO()
+        with wave.open(out, "wb") as w:
+            w.setnchannels(2)
+            w.setsampwidth(2)
+            w.setframerate(48000)
+            w.writeframes(b"\x10\x00" * 2 * 48000)
+        self.assertAlmostEqual(len(read_wav(out.getvalue())), RATE, delta=2)
+
+    def test_rejects_junk(self):
+        for junk in (b"", b"hola", b"RIFF" + b"\0" * 40):
+            with self.assertRaises(ValueError):
+                read_wav(junk)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,68 @@
+from dataclasses import asdict, dataclass, field
+
+
+@dataclass
+class Word:
+    text: str
+    start: float
+    end: float
+
+
+@dataclass
+class Take:
+    """One recording and what was said in it."""
+    media: str
+    duration: float
+    words: list = field(default_factory=list)
+
+    @property
+    def transcript(self) -> str:
+        return " ".join(w.text for w in self.words)
+
+
+@dataclass
+class Story:
+    id: str
+    token: str
+    guest: str
+    consent_at: str
+    caption: str = ""
+    photo: str = ""
+    question: str = ""
+    takes: list = field(default_factory=list)
+    approved: bool = False
+
+    @property
+    def words(self) -> list:
+        return [w for take in self.takes for w in take.words]
+
+
+@dataclass
+class Event:
+    id: str
+    key_hash: str
+    kind: str
+    title: str
+    honorees: list
+    lang: str
+    created_at: str
+    read_only: bool = False
+    box_allowed: bool = False
+    stories: list = field(default_factory=list)
+    episode: dict = field(default_factory=dict)
+    archive: dict = field(default_factory=dict)
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Event":
+        data = dict(data)
+        data["stories"] = [
+            Story(**{**s, "takes": [Take(t["media"], t["duration"], [Word(**w) for w in t["words"]])
+                                    for t in s["takes"]]})
+            for s in data["stories"]]
+        return cls(**data)
+
+    def approved(self) -> list:
+        return [s for s in self.stories if s.approved and s.takes]

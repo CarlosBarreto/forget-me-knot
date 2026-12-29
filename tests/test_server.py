@@ -1,0 +1,180 @@
+import json
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+
+from forget_me_knot.audio import silence, write_wav
+from forget_me_knot.connectors import Box, ConnectorError, TestSpeech
+from forget_me_knot.server import build
+from forget_me_knot.service import Limits, Service
+
+WAV, JPG = write_wav(silence(15)), b"\xff\xd8\xff" + b"0" * 50
+EVENT = {"kind": "birthday", "title": "Los 60 de Marta", "honorees": ["Marta"], "lang": "es"}
+
+
+class FakeBox:
+    def __init__(self):
+        self.files = {}
+
+    def folder(self, name, parent="0"):
+        return f"{parent}/{name}"
+
+    def put(self, folder, name, data, kind):
+        self.files[f"{folder}/{name}"] = data
+
+
+class Web(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.box = FakeBox()
+        self.service = Service(self.tmp.name, TestSpeech(), self.box, Limits(per_visitor=8), box_for_all=True)
+        self.server = build(None, port=0, service=self.service)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.base = f"http://127.0.0.1:{self.server.server_port}"
+        self.made = self.ask("POST", "/api/events", EVENT)[1]
+        self.path, self.key = f"/api/events/{self.made['id']}", {"X-Organizer-Key": self.made["key"]}
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.tmp.cleanup()
+
+    def ask(self, method, path, body=None, headers=None, raw=False):
+        data = body if isinstance(body, bytes) or body is None else json.dumps(body).encode()
+        request = urllib.request.Request(self.base + path, data=data, method=method, headers=headers or {})
+        try:
+            with urllib.request.urlopen(request) as r:
+                payload, status = r.read(), r.status
+        except urllib.error.HTTPError as error:
+            payload, status = error.read(), error.code
+        return status, payload if raw else json.loads(payload)
+
+    def tell(self, guest="Sofía"):
+        story = self.ask("POST", self.path + "/stories", {"guest": guest, "consent": True})[1]
+        where, mine = f"{self.path}/stories/{story['id']}", {"X-Story-Token": story["token"]}
+        self.assertEqual(self.ask("PUT", where + "/photo", JPG, mine)[0], 200)
+        status, reply = self.ask("POST", where + "/takes", WAV, mine)
+        self.assertEqual(status, 200)
+        return where, mine, reply
+
+    def test_whole_party(self):
+        a, _, reply = self.tell()
+        self.assertTrue(reply["question"])
+        b, _, _ = self.tell("Diego")
+        self.assertEqual(self.ask("GET", self.path + "/album")[1]["stories"], [])
+        self.assertEqual(self.ask("POST", self.path + "/episode", {}, self.key)[0], 409)
+        for where in (a, b):
+            self.assertEqual(self.ask("POST", where + "/approve", {"approved": True}, self.key)[0], 200)
+        episode = self.ask("POST", self.path + "/episode", {}, self.key)[1]
+        self.assertGreater(episode["duration"], 20)
+        album = self.ask("GET", self.path + "/album")[1]
+        self.assertEqual(len(album["knots"]), 1)
+        self.assertNotIn("token", json.dumps(album))
+        self.assertNotIn("key_hash", json.dumps(album))
+        self.assertEqual(self.ask("POST", self.path + "/archive", {}, self.key)[1]["files"], 7)
+        media = f"/media/{self.made['id']}/{episode['media']}"
+        status, part = self.ask("GET", media, headers={"Range": "bytes=0-3"}, raw=True)
+        self.assertEqual((status, part), (206, b"RIFF"))
+        # Taking a voice back also removes the episode that contains it.
+        self.ask("POST", a + "/approve", {"approved": False}, self.key)
+        self.assertEqual(self.ask("GET", self.path + "/album")[1]["episode"], {})
+        self.assertEqual(self.ask("GET", media, raw=True)[0], 404)
+
+    def test_visitors_never_reach_box(self):
+        self.service.box_for_all = False
+        where, _, _ = self.tell()
+        self.ask("POST", where + "/approve", {"approved": True}, self.key)
+        self.assertFalse(self.ask("GET", self.path + "/desk", headers=self.key)[1]["box"])
+        self.assertEqual(self.ask("POST", self.path + "/archive", {}, self.key), (403, {"error": "no_box"}))
+        # Asking for it when creating the event changes nothing.
+        made = self.ask("POST", "/api/events", {**EVENT, "box_allowed": True})[1]
+        self.assertFalse(self.ask("GET", f"/api/events/{made['id']}")[1]["box"])
+        self.assertEqual(self.box.files, {})
+
+    def test_only_owner(self):
+        where, _, _ = self.tell()
+        for bad in ({}, {"X-Organizer-Key": "otra"}):
+            self.assertEqual(self.ask("GET", self.path + "/desk", headers=bad)[0], 403)
+            self.assertEqual(self.ask("POST", where + "/approve", {"approved": True}, bad)[0], 403)
+            self.assertEqual(self.ask("POST", self.path + "/episode", {}, bad)[0], 403)
+            self.assertEqual(self.ask("POST", self.path + "/archive", {}, bad)[0], 403)
+            self.assertEqual(self.ask("DELETE", where, headers=bad)[0], 403)
+
+    def test_guest_can_take_it_back(self):
+        where, mine, _ = self.tell()
+        self.assertEqual(self.ask("DELETE", where, headers={"X-Story-Token": "x"})[0], 403)
+        self.assertEqual(self.ask("DELETE", where, headers=mine)[0], 200)
+        self.assertEqual(self.ask("GET", self.path + "/desk", headers=self.key)[1]["stories"], [])
+        self.assertEqual([p.name for p in self.service._dir(self.made["id"]).iterdir()], ["event.json"])
+
+    def test_consent_is_required(self):
+        for consent in (None, False, "true"):
+            self.assertEqual(self.ask("POST", self.path + "/stories", {"guest": "A", "consent": consent})[0], 400)
+
+    def test_bad_input(self):
+        where, mine, _ = self.tell()
+        self.assertEqual(self.ask("PUT", where + "/photo", b"<svg>", mine)[0], 400)
+        self.assertEqual(self.ask("POST", where + "/takes", b"junk", mine)[0], 400)
+        self.assertEqual(self.ask("POST", where + "/takes", write_wav(silence(130)), mine)[0], 400)
+        self.assertEqual(self.ask("POST", "/api/events", {**EVENT, "kind": "x"})[0], 400)
+        self.assertEqual(self.ask("POST", "/api/events", b"[1]")[0], 400)
+        for path in ("/media/../x", f"/media/{self.made['id']}/event.json", "/static/..%2fserver.py", "/nada"):
+            self.assertEqual(self.ask("GET", path)[0], 404, path)
+
+    def test_limits(self):
+        codes = [self.ask("POST", "/api/events", EVENT)[0] for _ in range(9)]
+        self.assertEqual(codes[-1], 429)
+        self.service.limits.daily = 1
+        self.service.limits.per_visitor = 99
+        story = self.ask("POST", self.path + "/stories", {"guest": "A", "consent": True})[1]
+        self.assertEqual(self.ask("POST", f"{self.path}/stories/{story['id']}/takes", WAV,
+                                  {"X-Story-Token": story["token"]}), (429, {"error": "daily_limit"}))
+
+    def test_speech_failure_is_not_hidden(self):
+        story = self.ask("POST", self.path + "/stories", {"guest": "A", "consent": True})[1]
+
+        def broken(*_):
+            raise ConnectorError("down")
+        self.service.speech.transcribe = broken
+        status, reply = self.ask("POST", f"{self.path}/stories/{story['id']}/takes", WAV,
+                                 {"X-Story-Token": story["token"]})
+        self.assertEqual((status, reply["error"]), (502, "speech_down"))
+
+    def test_read_only_demo(self):
+        event = self.service.load(self.made["id"])
+        event.read_only = True
+        self.service.save(event)
+        self.assertEqual(self.ask("POST", self.path + "/stories", {"guest": "A", "consent": True})[0], 403)
+        self.assertEqual(self.ask("POST", self.path + "/episode", {}, self.key)[0], 403)
+
+    def test_qr(self):
+        self.assertIn(b"<svg", self.ask("GET", f"/qr/{self.made['id']}.svg", raw=True)[1])
+
+
+class BoxRequests(unittest.TestCase):
+    def test_attributes_go_first_and_conflict_makes_a_version(self):
+        from forget_me_knot import connectors
+        seen, original = [], connectors.call
+
+        def fake(method, url, body=None, content_type=None, timeout=0):
+            seen.append((method, url, body))
+            if url.endswith("/files/content"):
+                error = ConnectorError("HTTP 409")
+                error.status = 409
+                raise error
+            if "/items" in url:
+                return b'{"total_count":1,"entries":[{"type":"file","id":"7","name":"a.txt"}]}'
+            return b'{"entries":[{"id":"7"}]}'
+        connectors.call = fake
+        try:
+            self.assertEqual(Box("http://x").put("1", "a.txt", b"hi", "text/plain"), "7")
+        finally:
+            connectors.call = original
+        self.assertLess(seen[0][2].index(b'name="attributes"'), seen[0][2].index(b'name="file"'))
+        self.assertEqual(seen[-1][1], "http://x/upload/files/7/content")
+
+
+if __name__ == "__main__":
+    unittest.main()

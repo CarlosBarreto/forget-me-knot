@@ -1,0 +1,60 @@
+# Forget-Me-Knot
+
+**The podcast your guests make about you.** An agent for weddings, birthdays, graduations and any day worth keeping.
+
+Guests scan a code, pick a photo and tell the story behind it. The agent:
+
+1. **Asks one question back**, using something the guest just said.
+2. **Ties knots.** When two guests remember the same moment, it joins their stories.
+3. **Follows loose threads.** If only one guest mentioned a place, it asks the next guest about it.
+4. **Cuts a three-minute episode** with everyone's real voice, and files the album.
+
+**Try it:** https://forget-me-knot-b2fci.sprites.app
+
+No guest needs an app or an account. Built for Fly.io Hack-mas 2026.
+
+## It cannot invent a memory
+
+Rules pick every clip, not a language model, and the album shows the reason for each one. The host only says fixed
+phrases. No guest's voice is cloned.
+
+## Sprites connectors
+
+| Connector | What for |
+|---|---|
+| **Deepgram** | Writes down each story with word timings, which is where the cuts are made, and voices the host |
+| **Box** | Keeps the album: photos, recordings, transcripts and the episode |
+
+The app holds no keys. The Sprites gateway adds them on the way out.
+
+## Privacy
+
+- Nobody can record without agreeing first.
+- The organizer reviews every story before it appears in the album.
+- Guests can delete their story. That also deletes any episode that used it.
+- Only included stories go to Box. The connector cannot delete files, so copies there are removed by hand.
+- Photos are redrawn in the browser, which drops their location data.
+
+## Run it
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m forget_me_knot.server --port 8080
+```
+
+Without the variables below it starts in test mode, and the page says so.
+
+| Variable | Value |
+|---|---|
+| `FMK_CONNECTORS` | `sprites` to use the connectors this Sprite has access to |
+| `FMK_BOX_FOR_ALL` | `1` lets every organizer save to your Box. Off by default: on a public page anybody can be one |
+| `FMK_PUBLIC_URL` | Public address, used in the QR code |
+| `FMK_DATA` | Where events are stored (`data`) |
+| `FMK_DAILY_MINUTES` | Most minutes transcribed per day (`120`) |
+| `FMK_DEMO_EVENT` | Example event linked from the front page |
+
+Example event: `python -m demo.seed`. Its people are invented, its voices are synthetic and its photos are drawings.
+
+Tests: `python -m unittest discover -s tests`
+
+Font: [Young Serif](https://github.com/noirblancrouge/YoungSerif), SIL Open Font License.

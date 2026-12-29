@@ -1,0 +1,141 @@
+"""Deepgram and Box through the Sprites connector gateway.
+
+The Sprite never holds a key: the gateway adds the credential on the way out.
+FMK_CONNECTORS=sprites asks the gateway which connectors this Sprite may use.
+Otherwise the app runs with a test double and says so.
+"""
+
+import json
+import math
+import os
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+from array import array
+
+from .audio import RATE, read_wav, seconds, write_wav
+from .models import Word
+
+VOICES = {"es": "aura-2-estrella-es", "en": "aura-2-thalia-en"}
+
+
+class ConnectorError(RuntimeError):
+    pass
+
+
+def call(method, url, body=None, content_type=None, timeout=115) -> bytes:
+    request = urllib.request.Request(url, data=body, method=method)
+    request.add_header("User-Agent", "forget-me-knot")
+    if content_type:
+        request.add_header("Content-Type", content_type)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        detail = error.read(2000).decode("utf-8", "replace")
+        failure = ConnectorError(f"HTTP {error.code}: {detail[:300]}")
+        failure.status, failure.detail = error.code, detail
+        raise failure from error
+    except OSError as error:
+        raise ConnectorError(f"no connection: {error}") from error
+
+
+class Deepgram:
+    name = "deepgram"
+
+    def __init__(self, base_url):
+        self.base = base_url.rstrip("/")
+
+    def transcribe(self, wav: bytes, lang: str) -> list:
+        query = urllib.parse.urlencode({"model": "nova-3", "language": lang, "smart_format": "true",
+                                        "punctuate": "true"})
+        data = json.loads(call("POST", f"{self.base}/v1/listen?{query}", wav, "audio/wav"))
+        words = data["results"]["channels"][0]["alternatives"][0].get("words", [])
+        return [Word(w.get("punctuated_word") or w["word"], w["start"], w["end"]) for w in words]
+
+    def speak(self, text: str, lang: str, voice=None) -> bytes:
+        query = urllib.parse.urlencode({"model": voice or VOICES[lang], "encoding": "linear16",
+                                        "container": "wav", "sample_rate": RATE})
+        return call("POST", f"{self.base}/v1/speak?{query}", json.dumps({"text": text}).encode(),
+                    "application/json")
+
+
+class TestSpeech:
+    """Local double: a fixed text and a hum. It never pretends to have listened."""
+    name = "test"
+    __test__ = False
+    LINES = {
+        "es": "Esto es una transcripción de prueba. Fuimos juntos a Mazunte y llovió toda la noche.",
+        "en": "This is a test transcript. We drove together to Mazunte and it rained all night.",
+    }
+
+    def transcribe(self, wav, lang):
+        length = seconds(read_wav(wav))
+        words = self.LINES[lang].split()
+        step = length / len(words)
+        return [Word(w, i * step, (i + 0.9) * step) for i, w in enumerate(words)]
+
+    def speak(self, text, lang, voice=None):
+        n = int(RATE * max(1.0, len(text) / 14))
+        return write_wav(array("h", (int(1500 * math.sin(i * 2 * math.pi * 220 / RATE)) for i in range(n))))
+
+
+class Box:
+    name = "box"
+
+    def __init__(self, base_url):
+        self.base = base_url.rstrip("/")
+
+    def folder(self, name: str, parent="0") -> str:
+        body = json.dumps({"name": name, "parent": {"id": parent}}).encode()
+        try:
+            return json.loads(call("POST", f"{self.base}/2.0/folders", body, "application/json"))["id"]
+        except ConnectorError as error:
+            if getattr(error, "status", 0) != 409:
+                raise
+        return self._find(parent, name, "folder")
+
+    def _find(self, parent, name, kind) -> str:
+        offset = 0
+        while True:
+            page = json.loads(call("GET", f"{self.base}/2.0/folders/{parent}/items?limit=1000&offset={offset}"))
+            for item in page["entries"]:
+                if item["type"] == kind and item["name"].lower() == name.lower():
+                    return item["id"]
+            offset += len(page["entries"])
+            if not page["entries"] or offset >= page.get("total_count", 0):
+                raise ConnectorError(f"Box says «{name}» exists but does not list it")
+
+    def put(self, folder: str, name: str, data: bytes, content_type: str) -> str:
+        """Upload a file, or a new version of it when it is already there."""
+        try:
+            return self._send("/files/content", {"name": name, "parent": {"id": folder}}, name, data, content_type)
+        except ConnectorError as error:
+            if getattr(error, "status", 0) != 409:
+                raise
+        existing = self._find(folder, name, "file")
+        return self._send(f"/files/{existing}/content", {"name": name}, name, data, content_type)
+
+    def _send(self, path, attributes, name, data, content_type) -> str:
+        mark = uuid.uuid4().hex
+        # Box rejects the upload when the attributes come after the file.
+        head = (f'--{mark}\r\nContent-Disposition: form-data; name="attributes"\r\n\r\n{json.dumps(attributes)}\r\n'
+                f'--{mark}\r\nContent-Disposition: form-data; name="file"; filename="upload"\r\n'
+                f"Content-Type: {content_type}\r\n\r\n").encode()
+        body = head + data + f"\r\n--{mark}--\r\n".encode()
+        reply = call("POST", f"{self.base}/upload{path}", body, f"multipart/form-data; boundary={mark}")
+        return json.loads(reply)["entries"][0]["id"]
+
+
+GATEWAY = "https://api.sprites.dev/v1/gateway/list"
+
+
+def connect():
+    """(speech, box) for this Sprite. Fails loudly: silence would look like test mode."""
+    if os.environ.get("FMK_CONNECTORS") != "sprites":
+        return TestSpeech(), None
+    found = {c["provider"]: c["gateway_base_url"] for c in json.loads(call("GET", GATEWAY, timeout=20))["connections"]}
+    if "deepgram" not in found:
+        raise ConnectorError("this Sprite has no access to a Deepgram connector")
+    return Deepgram(found["deepgram"]), Box(found["box"]) if "box" in found else None

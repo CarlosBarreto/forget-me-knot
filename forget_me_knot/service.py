@@ -1,0 +1,356 @@
+"""The agent: receives stories, asks one question, ties knots, cuts the episode, files the album."""
+
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import threading
+import time
+from collections import defaultdict, deque
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .audio import cut, level, read_wav, seconds, silence, write_wav
+from .connectors import ConnectorError
+from .editor import cut_episode
+from .knots import find_knots, follow_up, loose_threads
+from .models import Event, Story, Take
+from .phrases import KINDS, PHRASES, opening_question
+
+MAX_TAKE_SECONDS = 125
+MAX_STORIES = 60
+SAFE_ID = re.compile(r"[A-Za-z0-9_-]{6,40}")
+
+
+class Problem(Exception):
+    def __init__(self, status, code):
+        super().__init__(code)
+        self.status, self.code = status, code
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def digest(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def clean(value, limit, required=True) -> str:
+    if not isinstance(value, str):
+        value = ""
+    value = " ".join("".join(c for c in value if c.isprintable()).split())[:limit]
+    if required and not value:
+        raise Problem(400, "missing_field")
+    return value
+
+
+class Limits:
+    """Each recording costs money, and the page is public."""
+
+    def __init__(self, daily_minutes=120, per_visitor=120, window=3600):  # a whole party shares one wifi
+        self.daily, self.per_visitor, self.window = daily_minutes * 60, per_visitor, window
+        self.day, self.spent = "", 0.0
+        self.visits, self.lock = defaultdict(deque), threading.Lock()
+
+    def visit(self, who):
+        with self.lock:
+            stamp, seen = time.monotonic(), self.visits[who]
+            while seen and stamp - seen[0] > self.window:
+                seen.popleft()
+            if len(seen) >= self.per_visitor:
+                raise Problem(429, "too_many")
+            seen.append(stamp)
+            if len(self.visits) > 5000:
+                self.visits = defaultdict(deque, {k: v for k, v in self.visits.items() if v and stamp - v[-1] < self.window})
+
+    def spend(self, amount):
+        with self.lock:
+            today = now()[:10]
+            if today != self.day:
+                self.day, self.spent = today, 0.0
+            if self.spent + amount > self.daily:
+                raise Problem(429, "daily_limit")
+            self.spent += amount
+
+
+class Service:
+    def __init__(self, root, speech, box=None, limits=None, box_for_all=False):
+        self.root = Path(root)
+        (self.root / "events").mkdir(parents=True, exist_ok=True)
+        self.speech, self.box, self.limits = speech, box, limits or Limits()
+        self.box_for_all = box_for_all
+        self.locks, self.guard = defaultdict(threading.RLock), threading.Lock()
+
+    # -- storage ----------------------------------------------------------
+    def _dir(self, event_id) -> Path:
+        if not SAFE_ID.fullmatch(event_id or ""):
+            raise Problem(404, "no_event")
+        return self.root / "events" / event_id
+
+    def lock(self, event_id):
+        with self.guard:
+            return self.locks[event_id]
+
+    def load(self, event_id) -> Event:
+        try:
+            return Event.from_dict(json.loads((self._dir(event_id) / "event.json").read_text("utf-8")))
+        except FileNotFoundError:
+            raise Problem(404, "no_event") from None
+
+    def save(self, event):
+        path = self._dir(event.id) / "event.json"
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(event.to_dict(), ensure_ascii=False), "utf-8")
+        os.replace(temporary, path)
+
+    def _keep(self, event_id, data, suffix) -> str:
+        name = secrets.token_urlsafe(12) + suffix
+        (self._dir(event_id) / name).write_bytes(data)
+        return name
+
+    def _drop(self, event_id, *names):
+        for name in filter(None, names):
+            (self._dir(event_id) / name).unlink(missing_ok=True)
+
+    def media(self, event_id, name) -> Path:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{10,40}\.(wav|jpg)", name):
+            raise Problem(404, "no_media")
+        path = self._dir(event_id) / name
+        if not path.is_file():
+            raise Problem(404, "no_media")
+        return path
+
+    # -- event ------------------------------------------------------------
+    def create_event(self, data) -> dict:
+        kind, lang = data.get("kind"), data.get("lang")
+        if kind not in KINDS or lang not in PHRASES:
+            raise Problem(400, "bad_field")
+        people = data.get("honorees")
+        if not isinstance(people, list) or not 1 <= len(people) <= 6:
+            raise Problem(400, "missing_field")
+        key = secrets.token_urlsafe(18)
+        event = Event(secrets.token_urlsafe(8), digest(key), kind, clean(data.get("title"), 80),
+                      [clean(p, 40) for p in people], lang, now())
+        self._dir(event.id).mkdir()
+        self.save(event)
+        return {"id": event.id, "key": key}
+
+    def can_archive(self, event) -> bool:
+        """On a public page anybody can be an organizer, and the Box account is not theirs."""
+        return bool(self.box) and (self.box_for_all or event.box_allowed)
+
+    def owner(self, event_id, key, writing=True) -> Event:
+        event = self.load(event_id)
+        if not hmac.compare_digest(event.key_hash, digest(key or "")):
+            raise Problem(403, "not_owner")
+        if writing and event.read_only:
+            raise Problem(403, "read_only")
+        return event
+
+    # -- guests -----------------------------------------------------------
+    def invitation(self, event_id) -> dict:
+        event = self.load(event_id)
+        return {"id": event.id, "kind": event.kind, "title": event.title, "honorees": event.honorees,
+                "lang": event.lang, "question": opening_question(event), "threads": loose_threads(event),
+                "voices": len(event.approved()), "box": self.can_archive(event), "read_only": event.read_only, "max_seconds": 120}
+
+    def start_story(self, event_id, data) -> dict:
+        if data.get("consent") is not True:
+            raise Problem(400, "consent")
+        with self.lock(event_id):
+            event = self.load(event_id)
+            if event.read_only:
+                raise Problem(403, "read_only")
+            if len(event.stories) >= MAX_STORIES:
+                raise Problem(429, "event_full")
+            story = Story(secrets.token_urlsafe(8), secrets.token_urlsafe(18), clean(data.get("guest"), 40), now(),
+                          clean(data.get("caption"), 120, required=False))
+            event.stories.append(story)
+            self.save(event)
+        return {"id": story.id, "token": story.token}
+
+    def _story(self, event, story_id, token=None) -> Story:
+        story = next((s for s in event.stories if s.id == story_id), None)
+        if not story:
+            raise Problem(404, "no_story")
+        if token is not None and not hmac.compare_digest(story.token, token):
+            raise Problem(403, "not_yours")
+        return story
+
+    def add_photo(self, event_id, story_id, token, data):
+        if data[:3] != b"\xff\xd8\xff":
+            raise Problem(400, "not_a_photo")
+        with self.lock(event_id):
+            event = self.load(event_id)
+            story = self._story(event, story_id, token or "")
+            if story.approved:
+                raise Problem(409, "already_approved")
+            old, story.photo = story.photo, self._keep(event_id, data, ".jpg")
+            self.save(event)
+        self._drop(event_id, old)
+        return {"ok": True}
+
+    def add_take(self, event_id, story_id, token, data) -> dict:
+        event = self.load(event_id)
+        story = self._story(event, story_id, token or "")
+        if len(story.takes) >= 2 or story.approved:
+            raise Problem(409, "story_done")
+        try:
+            samples = read_wav(data)
+        except ValueError:
+            raise Problem(400, "not_audio") from None
+        length = seconds(samples)
+        if not 1 <= length <= MAX_TAKE_SECONDS:
+            raise Problem(400, "bad_length")
+        self.limits.spend(length)
+        wav = write_wav(samples)
+        try:
+            words = self.speech.transcribe(wav, event.lang)
+        except ConnectorError as error:
+            print(f"transcribe failed: {error}", flush=True)
+            raise Problem(502, "speech_down") from None
+        if not words:
+            raise Problem(422, "heard_nothing")
+        with self.lock(event_id):                      # reload: transcribing took a while
+            event = self.load(event_id)
+            story = self._story(event, story_id, token or "")
+            if len(story.takes) >= 2 or story.approved:
+                raise Problem(409, "story_done")
+            take = Take(self._keep(event_id, wav, ".wav"), length, words)
+            story.takes.append(take)
+            if len(story.takes) == 1:
+                story.question = follow_up(event, story)
+            self.save(event)
+        return {"transcript": take.transcript, "question": story.question if len(story.takes) == 1 else ""}
+
+    def remove_story(self, event_id, story_id, token=None, key=None):
+        with self.lock(event_id):
+            event = self.owner(event_id, key) if key else self.load(event_id)
+            story = self._story(event, story_id, None if key else token or "")
+            if event.read_only:
+                raise Problem(403, "read_only")
+            event.stories.remove(story)
+            old = self._forget_episode(event)
+            self.save(event)
+        self._drop(event_id, story.photo, old, *(t.media for t in story.takes))
+        return {"ok": True, "in_box": story.id in event.archive.get("stories", [])}
+
+    # -- organizer --------------------------------------------------------
+    def desk(self, event_id, key) -> dict:
+        event = self.owner(event_id, key, writing=False)
+        return {**self.invitation(event_id), "episode": event.episode, "archive": event.archive,
+                "speech": self.speech.name,
+                "stories": [{"id": s.id, "guest": s.guest, "caption": s.caption, "photo": s.photo,
+                             "approved": s.approved, "question": s.question,
+                             "takes": [{"media": t.media, "transcript": t.transcript, "duration": t.duration}
+                                       for t in s.takes]} for s in event.stories if s.takes]}
+
+    def approve(self, event_id, key, story_id, approved) -> dict:
+        with self.lock(event_id):
+            event = self.owner(event_id, key)
+            story = self._story(event, story_id)
+            if not story.takes:
+                raise Problem(409, "no_audio")
+            story.approved = bool(approved)
+            old = self._forget_episode(event)
+            self.save(event)
+        self._drop(event_id, old)
+        return {"ok": True}
+
+    @staticmethod
+    def _forget_episode(event) -> str:
+        """The episode must never keep a voice that was taken back."""
+        old = event.episode.get("media", "")
+        event.episode = {}
+        return old
+
+    def make_episode(self, event_id, key) -> dict:
+        event = self.owner(event_id, key)
+        before = [(s.id, s.approved, len(s.takes)) for s in event.stories]
+        plan = cut_episode(event)
+        if not plan["segments"]:
+            raise Problem(409, "nothing_approved")
+        audio, takes = silence(0.3), {}
+        for segment in plan["segments"]:
+            if segment["kind"] == "host":
+                piece = level(read_wav(self._host_voice(segment["text"], event.lang)))
+            else:
+                name = segment["media"]
+                if name not in takes:
+                    takes[name] = read_wav(self.media(event_id, name).read_bytes())
+                piece = level(cut(takes[name], segment["start"], segment["end"]))
+            segment["at"], segment["seconds"] = round(seconds(audio), 2), round(seconds(piece), 2)
+            audio.extend(piece)
+            audio.extend(silence(0.45))
+        with self.lock(event_id):
+            event = self.owner(event_id, key)
+            if before != [(s.id, s.approved, len(s.takes)) for s in event.stories]:
+                raise Problem(409, "changed_meanwhile")
+            old = self._forget_episode(event)
+            event.episode = {**plan, "media": self._keep(event_id, write_wav(audio), ".wav"),
+                             "duration": round(seconds(audio), 1), "made_at": now(), "voice": self.speech.name}
+            self.save(event)
+        self._drop(event_id, old)
+        return event.episode
+
+    def _host_voice(self, text, lang) -> bytes:
+        folder = self.root / "host"
+        folder.mkdir(exist_ok=True)
+        path = folder / (digest(f"{self.speech.name}|{lang}|{text}")[:32] + ".wav")
+        if not path.exists():
+            try:
+                path.write_bytes(self.speech.speak(text, lang))
+            except ConnectorError as error:
+                print(f"speak failed: {error}", flush=True)
+                raise Problem(502, "speech_down") from None
+        return path.read_bytes()
+
+    def archive(self, event_id, key) -> dict:
+        """Copy to Box only what the organizer approved. The gateway cannot delete it later."""
+        event = self.owner(event_id, key)
+        if not self.can_archive(event):
+            raise Problem(403, "no_box")
+        if not event.approved():
+            raise Problem(409, "nothing_approved")
+        folder_name = lambda s: re.sub(r'[\\/:*?"<>|.]+', " ", s).strip()[:80] or "Event"
+        try:
+            root = self.box.folder("Forget-Me-Knot")
+            folder = self.box.folder(f"{folder_name(event.title)} ({event.id})", root)
+            files = 0
+            for story in event.approved():
+                own = self.box.folder(f"{folder_name(story.guest)} ({story.id})", folder)
+                notes = f"{story.guest}\n{story.caption}\n\n" + "\n\n".join(t.transcript for t in story.takes)
+                self.box.put(own, "story.txt", notes.encode(), "text/plain; charset=utf-8")
+                files += 1
+                if story.photo:
+                    self.box.put(own, "photo.jpg", self.media(event_id, story.photo).read_bytes(), "image/jpeg")
+                    files += 1
+                for i, take in enumerate(story.takes, 1):
+                    self.box.put(own, f"voice-{i}.wav", self.media(event_id, take.media).read_bytes(), "audio/wav")
+                    files += 1
+            if event.episode:
+                self.box.put(folder, "episode.wav", self.media(event_id, event.episode["media"]).read_bytes(),
+                             "audio/wav")
+                files += 1
+        except ConnectorError as error:
+            print(f"box failed: {error}", flush=True)
+            raise Problem(502, "box_down") from None
+        done = [s.id for s in event.approved()]
+        with self.lock(event_id):
+            event = self.load(event_id)
+            event.archive = {"folder": folder, "files": files, "at": now(),
+                             "stories": sorted({*event.archive.get("stories", []), *done})}
+            self.save(event)
+        return event.archive
+
+    # -- album ------------------------------------------------------------
+    def album(self, event_id) -> dict:
+        event = self.load(event_id)
+        return {**self.invitation(event_id), "episode": event.episode, "in_box": event.archive.get("files", 0),
+                "knots": [{"story_ids": k.story_ids, "topics": k.topics} for k in find_knots(event)],
+                "stories": [{"id": s.id, "guest": s.guest, "caption": s.caption, "photo": s.photo,
+                             "takes": [{"media": t.media, "transcript": t.transcript, "duration": t.duration}
+                                       for t in s.takes]} for s in event.approved()]}

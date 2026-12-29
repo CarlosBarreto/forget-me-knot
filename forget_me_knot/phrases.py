@@ -1,0 +1,60 @@
+"""Everything the host says. Fixed phrases: the host never makes up a memory."""
+
+KINDS = ("wedding", "birthday", "anniversary", "graduation", "farewell", "other")
+
+PHRASES = {
+    "es": {
+        "ask": {
+            "wedding": "¿Qué momento con {who} cuentas siempre?",
+            "birthday": "¿Qué historia de {who} no puede faltar en este cumpleaños?",
+            "anniversary": "¿Qué momento de {who} se te quedó grabado?",
+            "graduation": "¿Qué viste hacer a {who} para llegar hasta aquí?",
+            "farewell": "¿Qué vas a contar de {who} cuando ya no esté por aquí?",
+            "other": "¿Qué momento con {who} cuentas siempre?",
+        },
+        "intro": "Esto es Forget-Me-Knot. {title}, en la voz de quienes estuvieron ahí.",
+        "knot": "{names} recordaron lo mismo: {topic}. Empieza {first}.",
+        "next": "Y así lo cuenta {name}.",
+        "solo": "Ahora, {name}.",
+        "outro": "Hoy escuchamos a {names}. Gracias por no olvidar.",
+        "follow_name": "Mencionaste «{word}». ¿Qué detalle de ese momento no quieres que se olvide?",
+        "follow_short": "Cuéntame un poco más: ¿quién más estaba ahí?",
+        "follow_face": "¿Y qué cara puso {who}?",
+        "follow_faces": "¿Y qué cara pusieron {who}?",
+        "and": "y", "and_i": "e",
+    },
+    "en": {
+        "ask": {
+            "wedding": "What story about {who} do you always tell?",
+            "birthday": "Which story about {who} has to be told this birthday?",
+            "anniversary": "Which moment with {who} stayed with you?",
+            "graduation": "What did you see {who} do to get here?",
+            "farewell": "What will you tell people about {who} after the goodbye?",
+            "other": "What story about {who} do you always tell?",
+        },
+        "intro": "This is Forget-Me-Knot. {title}, told by the people who were there.",
+        "knot": "{names} remembered the same thing: {topic}. {first} goes first.",
+        "next": "And this is how {name} tells it.",
+        "solo": "Now, {name}.",
+        "outro": "Today we heard from {names}. Thank you for not forgetting.",
+        "follow_name": "You mentioned “{word}”. Which detail of that moment should never be forgotten?",
+        "follow_short": "Tell me a little more: who else was there?",
+        "follow_face": "And what was the look on {who}'s face?",
+        "follow_faces": "And what was the look on {who}'s faces?",
+        "and": "and", "and_i": "and",
+    },
+}
+
+
+def join_names(names, lang: str) -> str:
+    names = list(names)
+    if len(names) < 2:
+        return "".join(names)
+    last = names[-1].lower()
+    use_e = last.startswith(("i", "í", "hi")) and not last.startswith(("hie", "ia", "io"))
+    word = PHRASES[lang]["and_i" if use_e else "and"]
+    return f"{', '.join(names[:-1])} {word} {names[-1]}"
+
+
+def opening_question(event) -> str:
+    return PHRASES[event.lang]["ask"][event.kind].format(who=join_names(event.honorees, event.lang))
