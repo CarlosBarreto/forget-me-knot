@@ -161,6 +161,15 @@ class Web(unittest.TestCase):
         codes = [create("10.0.0.1") for _ in range(9)]
         self.assertEqual((codes[0], codes[-1], create("10.0.0.2")), (codes[0], 429, codes[0]))
 
+    def test_event_for_everyone_with_its_own_question(self):
+        ask = "¿Qué es lo que más te gustó de la posada?"
+        made = self.ask("POST", "/api/events", {"kind": "together", "title": "La posada", "lang": "es", "question": ask})[1]
+        event = self.ask("GET", f"/api/events/{made['id']}")[1]
+        self.assertEqual((event["question"], event["honorees"]), (ask, []))
+        made = self.ask("POST", "/api/events", {"kind": "together", "title": "La posada", "lang": "es"})[1]
+        self.assertEqual(self.ask("GET", f"/api/events/{made['id']}")[1]["question"], "¿Qué fue lo que más te gustó?")
+        self.assertEqual(self.ask("POST", "/api/events", {**EVENT, "honorees": []})[0], 400)
+
     def test_page_is_versioned_and_escaped(self):
         page = self.ask("GET", "/", raw=True)[1].decode()
         self.assertNotIn("%V%", page)

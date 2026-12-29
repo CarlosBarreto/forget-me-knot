@@ -4,7 +4,8 @@ from forget_me_knot.audio import RATE, cut, level, read_wav, seconds, silence, w
 from forget_me_knot.editor import cut_episode, sentences
 from forget_me_knot.knots import find_knots, follow_up, loose_threads
 from forget_me_knot.models import Event, Story, Take, Word
-from forget_me_knot.phrases import join_names
+from forget_me_knot.phrases import join_names, opening_question
+from forget_me_knot.text import same_word, stem
 
 
 def story(sid, guest, text, approved=True, pace=0.4):
@@ -61,6 +62,17 @@ class Knots(unittest.TestCase):
         self.assertIn("¿quién más", follow_up(e, e.stories[0]))
         long = story("b", "Diego", TRIP_B + " " + TRIP_B + " " + TRIP_B)
         self.assertIn("Mazunte", follow_up(e, long))
+
+
+class Everyone(unittest.TestCase):
+    def test_plural_of_an_e_word_is_the_same_word(self):
+        self.assertTrue(same_word(stem("golpes"), stem("golpe")))
+        self.assertFalse(same_word("casa", "caso"))
+
+    def test_event_about_nobody_asks_about_the_others(self):
+        party = event(lang="es", honorees=(), kind="together")
+        self.assertEqual(opening_question(party), "¿Qué fue lo que más te gustó?")
+        self.assertNotIn("{", follow_up(party, story("s1", "Lupita", "lo mejor fue la escoba que se rompió " * 5)))
 
 
 class Editor(unittest.TestCase):

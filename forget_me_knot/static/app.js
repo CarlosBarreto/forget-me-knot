@@ -242,15 +242,22 @@ function form() {
   const title = grow(el("input", { required: true, maxLength: 80, placeholder: w.titleHint, "aria-label": w.formTitle, autocomplete: "off" }));
   const speak = el("select", { "aria-label": w.formLang }, el("option", { value: "en" }, "English"), el("option", { value: "es" }, "español"));
   speak.value = lang;
-  const go = el("button", { type: "submit" }, w.create), f = w.form;
+  const ask = el("textarea", { rows: 1, maxLength: 120, placeholder: w.askHint, "aria-label": w.formAsk, oninput: () => {
+    ask.value = ask.value.replace(/\n/g, " ");
+    if (!CSS.supports("field-sizing", "content")) { ask.style.height = "auto"; ask.style.height = `${ask.scrollHeight}px`; }
+  } });
+  const go = el("button", { type: "submit" }, w.create), f = w.form, about = el("span", {}, " ", f.b, " ", who);
+  kind.addEventListener("change", () => {               // an event for everyone is about nobody in particular
+    const all = kind.value === "together"; about.hidden = all; who.required = !all; title.placeholder = all ? w.togetherHint : w.titleHint; title.dispatchEvent(new Event("input"));
+  });
   return el("section", { className: "begin", id: "new" }, el("h2", {}, w.startTitle), el("form", { onsubmit: event => {
     event.preventDefault();
     busy(go, w.create, async () => {
-      const honorees = who.value.split(/,|&|\s(?:y|e|and)\s/i).map(n => n.trim()).filter(Boolean);
-      const made = await api("POST", "/api/events", { kind: kind.value, title: title.value, honorees, lang: speak.value });
+      const honorees = kind.value === "together" ? [] : who.value.split(/,|&|\s(?:y|e|and)\s/i).map(n => n.trim()).filter(Boolean);
+      const made = await api("POST", "/api/events", { kind: kind.value, title: title.value, honorees, lang: speak.value, question: ask.value.trim() });
       location.href = `/o/${made.id}#${made.key}`;
     });
-  } }, el("p", { className: "sentence" }, f.a, " ", kind, " ", f.b, " ", who, f.end, " ", f.c, " ", title, f.end, " ", f.d, " ", speak, f.end), go));
+  } }, el("p", { className: "sentence" }, f.a, " ", kind, about, f.end, " ", f.c, " ", title, f.end, " ", f.d, " ", speak, f.end, " ", f.e, " ", ask), el("p", { className: "ask-note" }, w.askNote), go));
 }
 
 // ---------------------------------------------------------------- guest
@@ -432,7 +439,7 @@ function setLang(value, keep = true) {
   if (keep) store.set("fmk-lang", value);
   document.documentElement.lang = value;
   document.getElementById("testing").textContent = w.testing;
-  document.querySelector(".skip").textContent = w.skip;
+  document.querySelector(".skip").textContent = w.skipLink;
   const inside = location.pathname !== "/";              // inside an event its own language rules
   document.getElementById("nav").replaceChildren(...[!inside && health.demo && el("a", { href: `/a/${health.demo}` }, w.navExample), !inside && el("a", { href: CODE }, w.navCode),
     !inside && el("button", { type: "button", id: "lang", onclick: () => { setLang(lang === "es" ? "en" : "es"); landing(demo); } }, w.other)].filter(Boolean));

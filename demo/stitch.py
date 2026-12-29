@@ -11,7 +11,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinat
 
 RNG = np.random.default_rng(7)
 # flat colour: (thread colour, stitch angle, thread width, stitch length, padding). Angle None = bare cloth.
-CLOTH = {"000001": "5f8fb8", "000002": "1c2a63", "000003": "b9a2e6", "000004": "ff9fc0"}
+CLOTH = {"000001": "5f8fb8", "000002": "1c2a63", "000003": "b9a2e6", "000004": "ff9fc0", "000005": "3b2350"}
 YARN = {
     "2060a0": ("1f5fae", 4, 7, 90, 3), "2060a1": ("1f5fae", 80, 7, 60, 6), "2060a2": ("1f4f9e", 86, 6, 60, 5),
     "3080c0": ("2f86c9", -5, 7, 90, 3), "a0d8f0": ("a9dcf2", 6, 7, 80, 4), "f0d0a0": ("f3d3a2", 3, 8, 110, 2),

@@ -64,6 +64,6 @@ def terms(words, ignore=frozenset()) -> dict:
 
 def same_word(a: str, b: str) -> bool:
     """Speech recognition can spell one place two ways, so long words may differ a bit."""
-    if a == b:
+    if a == b or a + "e" == b or b + "e" == a:      # golpes loses "es", golpe keeps its "e"
         return True
     return min(len(a), len(b)) >= 6 and a[0] == b[0] and SequenceMatcher(None, a, b).ratio() >= 0.85

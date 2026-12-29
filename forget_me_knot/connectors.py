@@ -48,8 +48,8 @@ class Deepgram:
         self.base = base_url.rstrip("/")
 
     def transcribe(self, wav: bytes, lang: str) -> list:
-        query = urllib.parse.urlencode({"model": "nova-3", "language": lang, "smart_format": "true",
-                                        "punctuate": "true"})
+        # No smart_format: it writes "3º" where the guest said "tercer".
+        query = urllib.parse.urlencode({"model": "nova-3", "language": lang, "punctuate": "true"})
         data = json.loads(call("POST", f"{self.base}/v1/listen?{query}", wav, "audio/wav"))
         words = data["results"]["channels"][0]["alternatives"][0].get("words", [])
         return [Word(w.get("punctuated_word") or w["word"], w["start"], w["end"]) for w in words]

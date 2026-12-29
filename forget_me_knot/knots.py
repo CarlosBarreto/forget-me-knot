@@ -17,8 +17,8 @@ class Knot:
 
 
 def ignored_words(event) -> set:
-    """Names of the hosts and guests match everywhere, so they tie nothing."""
-    names = [*event.honorees, event.title, *(s.guest for s in event.stories)]
+    """Names of the hosts and guests, and the words of the question, match everywhere: they tie nothing."""
+    names = [*event.honorees, event.title, event.question, *(s.guest for s in event.stories)]
     return {form for name in names for w in normalize(name).split() for form in (w, stem(w))}
 
 
@@ -101,5 +101,7 @@ def follow_up(event, story) -> str:
     names = [shown for shown, is_name in terms(story.words, ignored_words(event)).values() if is_name]
     if names:
         return phrases["follow_name"].format(word=names[0])
+    if not event.honorees:
+        return phrases["follow_all"]
     key = "follow_faces" if len(event.honorees) > 1 else "follow_face"
     return phrases[key].format(who=join_names(event.honorees, event.lang))

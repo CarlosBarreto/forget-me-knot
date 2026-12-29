@@ -1,6 +1,6 @@
 """Everything the host says. Fixed phrases: the host never makes up a memory."""
 
-KINDS = ("wedding", "birthday", "anniversary", "graduation", "farewell", "other")
+KINDS = ("wedding", "birthday", "anniversary", "graduation", "farewell", "together", "other")
 
 PHRASES = {
     "es": {
@@ -10,6 +10,7 @@ PHRASES = {
             "anniversary": "¿Qué momento de {who} se te quedó grabado?",
             "graduation": "¿Qué viste hacer a {who} para llegar hasta aquí?",
             "farewell": "¿Qué vas a contar de {who} cuando ya no esté por aquí?",
+            "together": "¿Qué fue lo que más te gustó?",
             "other": "¿Qué momento con {who} cuentas siempre?",
         },
         "intro": "Esto es Forget-Me-Knot. {title}, en la voz de quienes estuvieron ahí.",
@@ -21,6 +22,7 @@ PHRASES = {
         "follow_short": "Cuéntame un poco más: ¿quién más estaba ahí?",
         "follow_face": "¿Y qué cara puso {who}?",
         "follow_faces": "¿Y qué cara pusieron {who}?",
+        "follow_all": "¿Y qué cara pusieron los demás?",
         "and": "y", "and_i": "e",
     },
     "en": {
@@ -30,6 +32,7 @@ PHRASES = {
             "anniversary": "Which moment with {who} stayed with you?",
             "graduation": "What did you see {who} do to get here?",
             "farewell": "What will you tell people about {who} after the goodbye?",
+            "together": "What did you like the most?",
             "other": "What story about {who} do you always tell?",
         },
         "intro": "This is Forget-Me-Knot. {title}, told by the people who were there.",
@@ -41,6 +44,7 @@ PHRASES = {
         "follow_short": "Tell me a little more: who else was there?",
         "follow_face": "And what was the look on {who}'s face?",
         "follow_faces": "And what was the look on {who}'s faces?",
+        "follow_all": "And what was the look on everyone's faces?",
         "and": "and", "and_i": "and",
     },
 }
@@ -57,4 +61,4 @@ def join_names(names, lang: str) -> str:
 
 
 def opening_question(event) -> str:
-    return PHRASES[event.lang]["ask"][event.kind].format(who=join_names(event.honorees, event.lang))
+    return event.question or PHRASES[event.lang]["ask"][event.kind].format(who=join_names(event.honorees, event.lang))

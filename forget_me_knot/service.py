@@ -128,12 +128,13 @@ class Service:
         kind, lang = data.get("kind"), data.get("lang")
         if kind not in KINDS or lang not in PHRASES:
             raise Problem(400, "bad_field")
-        people = data.get("honorees")
-        if not isinstance(people, list) or not 1 <= len(people) <= 6:
+        people = data.get("honorees") if kind != "together" else []      # an event about everybody
+        if not isinstance(people, list) or not (kind == "together" or 1 <= len(people) <= 6):
             raise Problem(400, "missing_field")
         key = secrets.token_urlsafe(18)
         event = Event(secrets.token_urlsafe(8), digest(key), kind, clean(data.get("title"), 80),
-                      [clean(p, 40) for p in people], lang, now())
+                      [clean(p, 40) for p in people], lang, now(),
+                      question=clean(data.get("question") or "", 120, required=False))
         self._dir(event.id).mkdir()
         self.save(event)
         return {"id": event.id, "key": key}
