@@ -76,6 +76,8 @@ class Editor(unittest.TestCase):
         plan = cut_episode(event(story("a", "Sofía", TRIP_A)))
         clip = next(s for s in plan["segments"] if s["kind"] == "clip")
         self.assertIn(clip["text"], TRIP_A)
+        self.assertEqual(" ".join(w for w, _ in clip["words"]), clip["text"])      # captions say what is heard
+        self.assertTrue(all(0 <= at < clip["seconds"] for _, at in clip["words"]))
 
     def test_never_over_budget(self):
         long = " ".join(["Aquel viaje fue larguísimo y nadie quería volver."] * 40)

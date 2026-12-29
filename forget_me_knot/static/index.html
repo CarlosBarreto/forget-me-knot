@@ -2,22 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Forget-Me-Knot</title>
-<link rel="icon" href="/static/flower.svg">
-<link rel="stylesheet" href="/static/style.css">
+<meta name="description" content="The podcast your guests make about you. Guests tell a story in their own voice; when two remember the same moment, their stories are tied together.">
+<meta name="theme-color" content="#4169e8">
+<meta property="og:title" content="Forget-Me-Knot">
+<meta property="og:description" content="The podcast your guests make about you.">
+<meta property="og:image" content="%BASE%/static/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/static/flower.svg?v=%V%">
+<link rel="preload" href="/static/host-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/style.css?v=%V%">
 </head>
 <body>
-<header class="bar">
-  <a href="/" class="brand"><img src="/static/flower.svg" alt="" width="28" height="28">Forget-Me-Knot</a>
-  <button id="lang" class="quiet" type="button"></button>
+<a class="skip" href="#app">Skip to content</a>
+<header class="bar" id="bar">
+  <a href="/" class="brand"><svg viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><g fill="currentColor"><circle cx="32" cy="14" r="12.500"/><circle cx="49.100" cy="26.400" r="12.500"/><circle cx="42.600" cy="46.600" r="12.500"/><circle cx="21.400" cy="46.600" r="12.500"/><circle cx="14.900" cy="26.400" r="12.500"/></g><circle cx="32" cy="32.500" r="7.500" fill="#ffc21f"/></svg><span>Forget-Me-Knot</span></a>
+  <nav id="nav"></nav>
 </header>
 <p id="testing" class="testing" hidden></p>
 <main id="app" tabindex="-1"></main>
+<footer id="foot"></footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <noscript>Forget-Me-Knot needs JavaScript to record your voice.</noscript>
-<script src="/static/recorder.js"></script>
-<script src="/static/words.js"></script>
-<script src="/static/app.js"></script>
+<script src="/static/recorder.js?v=%V%"></script>
+<script src="/static/words.js?v=%V%"></script>
+<script src="/static/thread.js?v=%V%"></script>
+<script src="/static/app.js?v=%V%"></script>
 </body>
 </html>

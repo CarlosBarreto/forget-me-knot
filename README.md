@@ -11,6 +11,8 @@ Guests scan a code, pick a photo and tell the story behind it. The agent:
 
 **Try it:** https://forget-me-knot-b2fci.sprites.app
 
+![Two threads tied in a square knot over blue cloth](forget_me_knot/static/share.jpg)
+
 No guest needs an app or an account. Built for Fly.io Hack-mas 2026.
 
 ## It cannot invent a memory
@@ -53,8 +55,16 @@ Without the variables below it starts in test mode, and the page says so.
 | `FMK_DAILY_MINUTES` | Most minutes transcribed per day (`120`) |
 | `FMK_DEMO_EVENT` | Example event linked from the front page |
 
-Example event: `python -m demo.seed`. Its people are invented, its voices are synthetic and its photos are drawings.
+Example event: `python -m demo.seed`. Its people are invented, its voices are synthetic and its
+pictures are drawings that `demo/stitch.py` turns into embroidery.
 
 Tests: `python -m unittest discover -s tests`
 
-Font: [Young Serif](https://github.com/noirblancrouge/YoungSerif), SIL Open Font License.
+## The threads
+
+The knot on the front page is a real square knot. `demo/knot/sim.py` pulled two ropes tight, and the page plays that
+simulation back in WebGL (`static/thread.js`, no libraries). While the episode plays, the thread of whoever is speaking
+moves with their voice; while a guest records, it moves with the microphone. Without WebGL the page shows a still
+picture, and with reduced motion nothing moves.
+
+Font: [Host Grotesk](https://github.com/Element-Type/HostGrotesk), SIL Open Font License (`static/host-grotesk-OFL.txt`).

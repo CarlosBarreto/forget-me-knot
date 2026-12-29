@@ -1,12 +1,30 @@
 const WORDS = {
   en: {
+    skip: "Skip to content", navExample: "Example", navStart: "Start an event", navCode: "Code",
+    headline: "The podcast your guests make about you", play: "Play the episode", pause: "Pause", seek: "Position in the episode",
+    lead: ["Everyone at the party has one story about you. Forget-Me-Knot collects them in their own voices, and when two guests remember ", "the same moment", ", it ties them together."],
+    scan: ["Scan", "No app and no account. The code on the table opens a question."],
+    speak: ["Tell", "Two minutes, in their own words. Then the agent asks one thing back."],
+    tie: (a, b, t) => [t, `${a} and ${b} never planned this. Both told a story about the same place.`],
+    clip: ["Cut", "Three minutes. Everyone gets the same share, so a shy guest is never left out."],
+    keep: ["Keep", n => `This example is filed in Box: ${n} photos, voices, transcripts and the episode.`, "Photos, voices, transcripts and the episode, together."],
+    honest: "It cannot invent a memory.",
+    rules: ["Rules choose every clip, not a language model, and the album shows the reason for each one.", "The host only says fixed phrases. Nobody’s voice is cloned.", "Nothing appears until the organizer includes it, and guests can delete their story."],
+    form: { a: "We’re celebrating", b: "for", c: "Let’s call it", d: "Guests will speak", end: "." },
+    kindIn: { wedding: "a wedding", birthday: "a birthday", anniversary: "an anniversary", graduation: "a graduation", farewell: "a farewell", other: "a special day" },
+    formKind: "What are you celebrating?", formWho: "Who is it for?", formTitle: "Name of the event", formLang: "Language of the guests",
+    whoHint: "Ana and Luis", titleHint: "Ana and Luis get married", create: "Create the event", startTitle: "Start with one sentence",
+    foot: "Built for Fly.io Hack-mas 2026. It lives on a Sprite and works with Deepgram and Box.",
+    remember: (names, n) => `${names} ${n === 2 ? "both " : ""}remember this.`, alone: "Stories of their own", noEpisode: "The episode is not cut yet.", emptyAlbum: "The first stories are on their way.",
+    how: "Why each voice is here", host: "Host", listenTo: g => `Listen to ${g}`, begin: "Tell your story", onAir: "Recording", notYet: "Send the first story",
+
     other: "Español", testing: "Test mode: voices are not really transcribed and the host only hums.",
-    headline: "The podcast your guests make about you",
-    lead: "Guests scan a code, pick a photo and tell the story behind it. When two of them remember the same moment, Forget-Me-Knot ties their stories together and cuts a three-minute episode with their real voices.",
-    seeDemo: "Hear an example", makeOne: "Start your event", kind: "What are you celebrating?",
+    
+    
+    
     kinds: { wedding: "Wedding", birthday: "Birthday", anniversary: "Anniversary", graduation: "Graduation", farewell: "Farewell", other: "Something else" },
-    titleLabel: "Name of the event", titleHint: "Marta turns 60", who: "Who is it about?", whoHint: "Marta, or Ana and Luis",
-    langLabel: "Guests will speak", create: "Create event",
+    
+    
     voices: n => n === 1 ? "1 story so far" : `${n} stories so far`,
     loose: (w, g) => `${g} mentioned “${w}”. Were you there too?`,
     name: "Your name", photo: "Add a photo", photoChange: "Change photo", caption: "What is in the photo? (optional)",
@@ -16,18 +34,17 @@ const WORDS = {
     send: "Send my story", sending: "Listening to your story…", heard: "This is what I heard", oneMore: "One more question",
     answer: "Send my answer", skip: "Skip and finish", thanks: "Your story is in", thanksMore: "The organizer will review it before it appears in the album.",
     another: "Tell another story", remove: "Delete my story", removed: "Your story was deleted from the album.", removedBox: "Deleted from the album. The organizer already has a copy in Box; ask them to delete it there.",
-    sure: "Delete it for good?", yes: "Yes, delete", no: "Keep it", example: "Example event: the people are invented and their voices are synthetic.", readonly: "This is an example event, so it does not take new stories.",
+    sure: "Delete it for good?", yes: "Yes, delete", no: "Keep it", example: "Example event: the people are invented and their voices are synthetic. The pictures are embroidered.", readonly: "This is an example event, so it does not take new stories.",
     invite: "Invite your guests", inviteMore: "Print this code or put it on the tables. No app and no account.", copy: "Copy guest link", copied: "Copied",
     saveLink: "Save this page: the link is your only key to the event.", copyKey: "Copy organizer link",
     stories: "Stories", none: "No stories yet. They will show up here as guests send them.", refresh: "Check for new stories",
     approve: "Include", unapprove: "Take out", included: "Included", waiting: "Waiting for you",
     episode: "Episode", cut: "Cut the episode", recut: "Cut it again", cutting: "Tying knots and cutting…", needOne: "Include at least one story to cut the episode.",
     openAlbum: "Open the album", box: "Save to Box", boxing: "Saving to Box…", boxed: n => `${n} files saved to Box`, boxNote: "Only the stories you included are saved. To delete them later, do it in Box.",
-    noEpisode: "The episode is not ready yet.", emptyAlbum: "The first stories are on their way.",
-    knotOf: n => `${n} people remember this`, how: "How this episode was cut", howLead: "Rules choose each clip, not a language model. The host only uses fixed phrases and nobody's voice is cloned.",
-    host: "Host", why: { solo: "A story of their own", knot: t => `Tied by: ${t}` },
+    
+    
+    why: { solo: "A story of their own", knot: t => `Tied by: ${t}` },
     out: { no_room: "did not fit in three minutes", no_words: "nothing could be heard", not_approved: "was not included by the organizer" },
-    play: "Play their story", tell: "Tell your story",
     errors: { default: "Something went wrong. Try again.", mic: "I can't use the microphone. Allow it in your browser, or use an audio file.", photo: "I can't open that photo. Try another one.",
       audio: "I can't open that audio. Try another one.", bad_length: "The recording has to last between one second and two minutes.", heard_nothing: "I couldn't hear any words. Move closer and record again.",
       speech_down: "The transcription service is not answering. Your recording is still here: try again.", box_down: "Box did not accept the files. Try again in a minute.", daily_limit: "Today's recording limit was reached. Come back tomorrow.",
@@ -35,13 +52,31 @@ const WORDS = {
       missing_field: "Fill in the missing fields.", consent: "I need your permission to record.", changed_meanwhile: "The stories changed while I was cutting. Try again.", too_big: "That file is too big." },
   },
   es: {
+    skip: "Ir al contenido", navExample: "Ejemplo", navStart: "Crear un evento", navCode: "Código",
+    headline: "El podcast que tus invitados hacen de ti", play: "Escuchar el episodio", pause: "Pausar", seek: "Posición en el episodio",
+    lead: ["Todos en la fiesta tienen una historia sobre ti. Forget-Me-Knot las junta en su propia voz y, cuando dos invitados recuerdan ", "el mismo momento", ", las anuda."],
+    scan: ["Escanea", "Sin app y sin cuenta. El código de la mesa abre una pregunta."],
+    speak: ["Cuenta", "Dos minutos, con sus palabras. Después el agente pregunta una sola cosa."],
+    tie: (a, b, t) => [t, `${a} y ${b} no se pusieron de acuerdo. Los dos contaron algo del mismo lugar.`],
+    clip: ["Corta", "Tres minutos. A todos les toca lo mismo, para que nadie tímido se quede fuera."],
+    keep: ["Guarda", n => `Este ejemplo está archivado en Box: ${n} fotos, voces, transcripciones y el episodio.`, "Fotos, voces, transcripciones y el episodio, juntos."],
+    honest: "No puede inventar un recuerdo.",
+    rules: ["Cada fragmento lo eligen reglas, no un modelo de lenguaje, y el álbum muestra la razón.", "El conductor sólo dice frases fijas. No se clona la voz de nadie.", "Nada aparece hasta que quien organiza lo incluye, y cada invitado puede borrar su historia."],
+    form: { a: "Celebramos", b: "de", c: "Se llama", d: "Los invitados hablan", end: "." },
+    kindIn: { wedding: "la boda", birthday: "el cumpleaños", anniversary: "el aniversario", graduation: "la graduación", farewell: "la despedida", other: "un día especial" },
+    formKind: "¿Qué celebran?", formWho: "¿De quién se trata?", formTitle: "Nombre del evento", formLang: "Idioma de los invitados",
+    whoHint: "Ana y Luis", titleHint: "La boda de Ana y Luis", create: "Crear el evento", startTitle: "Empieza con una frase",
+    foot: "Hecho para Fly.io Hack-mas 2026. Vive en un Sprite y trabaja con Deepgram y Box.",
+    remember: (names, n) => `${names} ${n === 2 ? "recuerdan esto los dos." : "recuerdan esto."}`, alone: "Historias propias", noEpisode: "El episodio todavía no está armado.", emptyAlbum: "Las primeras historias vienen en camino.",
+    how: "Por qué está cada voz", host: "Conductor", listenTo: g => `Escuchar a ${g}`, begin: "Cuenta tu historia", onAir: "Grabando", notYet: "Manda la primera historia",
+
     other: "English", testing: "Modo de prueba: no se transcribe de verdad y el conductor sólo tararea.",
-    headline: "El podcast que tus invitados hacen de ti",
-    lead: "Cada invitado escanea un código, elige una foto y cuenta su historia. Cuando dos recuerdan el mismo momento, Forget-Me-Knot ata sus historias y arma un episodio de tres minutos con sus voces reales.",
-    seeDemo: "Escuchar un ejemplo", makeOne: "Crea tu evento", kind: "¿Qué celebran?",
+    
+    
+    
     kinds: { wedding: "Boda", birthday: "Cumpleaños", anniversary: "Aniversario", graduation: "Graduación", farewell: "Despedida", other: "Otra cosa" },
-    titleLabel: "Nombre del evento", titleHint: "Los 60 de Marta", who: "¿De quién se trata?", whoHint: "Marta, o Ana y Luis",
-    langLabel: "Los invitados hablarán en", create: "Crear evento",
+    
+    
     voices: n => n === 1 ? "1 historia hasta ahora" : `${n} historias hasta ahora`,
     loose: (w, g) => `${g} mencionó «${w}». ¿Tú también estuviste ahí?`,
     name: "Tu nombre", photo: "Agregar una foto", photoChange: "Cambiar la foto", caption: "¿Qué se ve en la foto? (opcional)",
@@ -51,18 +86,17 @@ const WORDS = {
     send: "Enviar mi historia", sending: "Escuchando tu historia…", heard: "Esto fue lo que escuché", oneMore: "Una pregunta más",
     answer: "Enviar mi respuesta", skip: "Omitir y terminar", thanks: "Ya tenemos tu historia", thanksMore: "Quien organiza la revisará antes de que aparezca en el álbum.",
     another: "Contar otra historia", remove: "Borrar mi historia", removed: "Tu historia se borró del álbum.", removedBox: "Se borró del álbum. Quien organiza ya tiene una copia en Box; pídele que la borre ahí.",
-    sure: "¿La borramos para siempre?", yes: "Sí, borrar", no: "Conservarla", example: "Evento de ejemplo: las personas son inventadas y sus voces, sintéticas.", readonly: "Este evento es un ejemplo y no recibe historias nuevas.",
+    sure: "¿La borramos para siempre?", yes: "Sí, borrar", no: "Conservarla", example: "Evento de ejemplo: las personas son inventadas y sus voces, sintéticas. Las fotos están bordadas.", readonly: "Este evento es un ejemplo y no recibe historias nuevas.",
     invite: "Invita a la gente", inviteMore: "Imprime este código o ponlo en las mesas. Sin app y sin cuenta.", copy: "Copiar liga para invitados", copied: "Copiada",
     saveLink: "Guarda esta página: la liga es tu única llave del evento.", copyKey: "Copiar liga de organización",
     stories: "Historias", none: "Todavía no hay historias. Aparecerán aquí conforme las manden.", refresh: "Buscar historias nuevas",
     approve: "Incluir", unapprove: "Quitar", included: "Incluida", waiting: "Por revisar",
     episode: "Episodio", cut: "Armar el episodio", recut: "Armarlo de nuevo", cutting: "Atando nudos y cortando…", needOne: "Incluye al menos una historia para armar el episodio.",
     openAlbum: "Abrir el álbum", box: "Guardar en Box", boxing: "Guardando en Box…", boxed: n => `${n} archivos guardados en Box`, boxNote: "Sólo se guardan las historias que incluiste. Para borrarlas después, hazlo en Box.",
-    noEpisode: "El episodio todavía no está listo.", emptyAlbum: "Las primeras historias vienen en camino.",
-    knotOf: n => `${n} personas recuerdan esto`, how: "Cómo se armó este episodio", howLead: "Los fragmentos los eligen reglas, no un modelo de lenguaje. El conductor sólo usa frases fijas y no se clona la voz de nadie.",
-    host: "Conductor", why: { solo: "Una historia propia", knot: t => `Unidas por: ${t}` },
+    
+    
+    why: { solo: "Una historia propia", knot: t => `Unidas por: ${t}` },
     out: { no_room: "no cupo en los tres minutos", no_words: "no se escuchó nada", not_approved: "no se incluyó al organizar" },
-    play: "Escuchar su historia", tell: "Cuenta tu historia",
     errors: { default: "Algo falló. Inténtalo de nuevo.", mic: "No puedo usar el micrófono. Permítelo en tu navegador o usa un archivo de audio.", photo: "No puedo abrir esa foto. Prueba con otra.",
       audio: "No puedo abrir ese audio. Prueba con otro.", bad_length: "La grabación debe durar entre un segundo y dos minutos.", heard_nothing: "No alcancé a escuchar palabras. Acércate y graba otra vez.",
       speech_down: "El servicio de transcripción no contesta. Tu grabación sigue aquí: inténtalo de nuevo.", box_down: "Box no aceptó los archivos. Inténtalo en un minuto.", daily_limit: "Se alcanzó el límite de grabación de hoy. Vuelve mañana.",

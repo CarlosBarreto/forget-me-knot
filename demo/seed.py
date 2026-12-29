@@ -1,4 +1,4 @@
-"""Builds the example event. Invented people, synthetic voices, drawn photos.
+"""Builds the example event. Invented people, synthetic voices, embroidered pictures.
 
 python -m demo.seed --data data     (prints the event id for FMK_DEMO_EVENT)
 """

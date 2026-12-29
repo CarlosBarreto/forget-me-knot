@@ -4,6 +4,7 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 from forget_me_knot.audio import silence, write_wav
 from forget_me_knot.connectors import Box, ConnectorError, TestSpeech
@@ -148,6 +149,18 @@ class Web(unittest.TestCase):
         self.service.save(event)
         self.assertEqual(self.ask("POST", self.path + "/stories", {"guest": "A", "consent": True})[0], 403)
         self.assertEqual(self.ask("POST", self.path + "/episode", {}, self.key)[0], 403)
+
+    def test_a_whole_party_arrives_at_once(self):
+        with ThreadPoolExecutor(60) as pool:
+            codes = list(pool.map(lambda _: self.ask("GET", self.path)[0], range(120)))
+        self.assertEqual(set(codes), {200})
+
+    def test_page_is_versioned_and_escaped(self):
+        page = self.ask("GET", "/", raw=True)[1].decode()
+        self.assertNotIn("%V%", page)
+        self.assertIn("/static/app.js?v=", page)
+        page = self.ask("GET", "/", None, {"Host": 'x"><script>'}, raw=True)[1].decode()
+        self.assertNotIn('"><script>', page)
 
     def test_qr(self):
         self.assertIn(b"<svg", self.ask("GET", f"/qr/{self.made['id']}.svg", raw=True)[1])

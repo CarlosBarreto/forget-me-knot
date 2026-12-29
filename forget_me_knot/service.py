@@ -352,5 +352,6 @@ class Service:
         return {**self.invitation(event_id), "episode": event.episode, "in_box": event.archive.get("files", 0),
                 "knots": [{"story_ids": k.story_ids, "topics": k.topics} for k in find_knots(event)],
                 "stories": [{"id": s.id, "guest": s.guest, "caption": s.caption, "photo": s.photo,
+                             "question": s.question,
                              "takes": [{"media": t.media, "transcript": t.transcript, "duration": t.duration}
                                        for t in s.takes]} for s in event.approved()]}

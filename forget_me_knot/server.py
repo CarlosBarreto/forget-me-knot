@@ -1,13 +1,15 @@
 """HTTP layer. Run: python -m forget_me_knot.server --port 8080"""
 
 import argparse
+import gzip
+import hashlib
 import io
 import json
 import os
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import segno
 
@@ -17,7 +19,8 @@ from .service import Limits, Problem, Service
 STATIC = Path(__file__).parent / "static"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".jpg": "image/jpeg",
          ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".wav": "audio/wav",
-         ".woff2": "font/woff2"}
+         ".woff2": "font/woff2", ".bin": "application/octet-stream", ".txt": "text/plain; charset=utf-8"}
+VERSION = hashlib.sha256(b"".join(p.read_bytes() for p in sorted(STATIC.iterdir()) if p.is_file())).hexdigest()[:10]
 MAX_JSON, MAX_PHOTO, MAX_AUDIO = 20_000, 4_000_000, 13_000_000
 E, S = r"/api/events/([\w-]+)", r"/stories/([\w-]+)"
 
@@ -93,6 +96,9 @@ class Handler(BaseHTTPRequestHandler):
 
     do_GET = do_POST = do_PUT = do_DELETE = answer    # noqa: N815
 
+    def base(self) -> str:
+        return (os.environ.get("FMK_PUBLIC_URL") or f"http://{quote(self.headers.get('Host', 'localhost'), safe=':.-')}").rstrip("/")
+
     def page(self, path):
         media = re.fullmatch(r"/media/([\w-]+)/([\w.-]+)", path)
         if media:
@@ -101,16 +107,17 @@ class Handler(BaseHTTPRequestHandler):
         qr = re.fullmatch(r"/qr/([\w-]+)\.svg", path)
         if qr:
             self.service.load(qr[1])
-            base = os.environ.get("FMK_PUBLIC_URL") or f"http://{self.headers.get('Host', 'localhost')}"
             out = io.BytesIO()
-            segno.make(f"{base.rstrip('/')}/g/{qr[1]}", error="m").save(out, kind="svg", scale=8, border=2,
+            segno.make(f"{self.base()}/g/{qr[1]}", error="m").save(out, kind="svg", scale=8, border=2,
                                                                         dark="#1d2a4d", light="#ffffff")
             return self.send(200, out.getvalue(), TYPES[".svg"])
         asset = re.fullmatch(r"/static/([\w.-]+)", path)
         if asset and (STATIC / asset[1]).is_file():
-            return self.file(STATIC / asset[1], "no-cache")
+            fresh = urlparse(self.path).query != f"v={VERSION}" and not path.endswith(".woff2")
+            return self.file(STATIC / asset[1], "no-cache" if fresh else "public, max-age=31536000, immutable")
         if path == "/" or re.fullmatch(r"/(g|o|a)/[\w-]+", path):
-            return self.file(STATIC / "index.html", "no-cache")
+            html = (STATIC / "index.html").read_text("utf-8").replace("%V%", VERSION).replace("%BASE%", self.base())
+            return self.send(200, html.encode(), TYPES[".html"], {"Cache-Control": "no-cache"})
         raise Problem(404, "not_found")
 
     def file(self, path, cache):
@@ -131,6 +138,10 @@ class Handler(BaseHTTPRequestHandler):
         if getattr(self, "unread", False):
             self.close_connection = True              # a body we refused is still in the socket
         self.send_response(status)
+        if status == 200 and len(data) > 1000 and kind.startswith(("text/", "application/", "image/svg")) \
+                and "gzip" in self.headers.get("Accept-Encoding", ""):
+            data, extra = gzip.compress(data, 6), {**(extra or {}), "Content-Encoding": "gzip", "Vary": "Accept-Encoding"}
+            extra.pop("Accept-Ranges", None)
         headers = {"Content-Type": kind, "Content-Length": str(len(data)), "Cache-Control": "no-store",
                    "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
                    "X-Frame-Options": "DENY", "X-Robots-Tag": "noindex",
@@ -149,12 +160,16 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128        # the default, 5, refuses guests when a whole table scans at once
+
+
 def build(root, host="127.0.0.1", port=8080, service=None) -> ThreadingHTTPServer:
     limits = Limits(daily_minutes=int(os.environ.get("FMK_DAILY_MINUTES", "120")))
     handler = type("BoundHandler", (Handler,), {
         "service": service or Service(root, *connect(), limits,
                                       box_for_all=os.environ.get("FMK_BOX_FOR_ALL") == "1")})
-    return ThreadingHTTPServer((host, port), handler)
+    return Server((host, port), handler)
 
 
 def main():

@@ -1,5 +1,8 @@
 const app = document.getElementById("app");
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const BLUE = "#4169e8", AIR = "#c93312", YARN = ["#ff4b2b", "#ffc21f", "#ff8fbe", "#7fe0bd", "#ff9a3d", "#c9a8ff", "#f4f1e8", "#9fd4ff"];
+const CODE = "https://github.com/CarlosBarreto/forget-me-knot";
 let lang = store.get("fmk-lang") === "es" ? "es" : "en";
 let w = WORDS[lang];
 let health = {};
@@ -7,24 +10,33 @@ let health = {};
 function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
+    if (v === null || v === undefined) continue;
     if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (k === "vars") for (const [name, value] of Object.entries(v)) node.style.setProperty(name, value);
     else if (k in node && k !== "list") node[k] = v;
     else node.setAttribute(k, v);
   }
-  node.append(...children.flat().filter(c => c !== null && c !== undefined && c !== false));
+  node.append(...children.flat(3).filter(c => c !== null && c !== undefined && c !== false));
   return node;
 }
-const show = (...nodes) => { app.replaceChildren(...nodes.flat().filter(Boolean)); };
+function drawn(box, paths, props = {}) {
+  const ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", box); svg.setAttribute("aria-hidden", "true");
+  for (const [k, v] of Object.entries(props)) svg.setAttribute(k, v);
+  for (const attrs of paths) { const p = document.createElementNS(ns, "path"); for (const [k, v] of Object.entries(attrs)) p.setAttribute(k, v); svg.append(p); }
+  return svg;
+}
+const PLAY = () => drawn("0 0 20 20", [{ d: "M5 2.800v14.400L17 10z" }], { class: "icon i-play" });
+const PAUSE = () => drawn("0 0 20 20", [{ d: "M4 3h4v14H4zM12 3h4v14h-4z" }], { class: "icon i-pause" });
 const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const names = list => new Intl.ListFormat(lang).format(list);
+const media = (id, name) => `/media/${id}/${name}`;
 
 let toastTimer;
 function toast(text) {
   const box = document.getElementById("toast");
-  box.textContent = text;
-  box.className = "on";
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { box.className = ""; }, 6000);
+  box.textContent = text; box.className = "on";
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { box.className = ""; }, 6000);
 }
 const fail = error => toast(w.errors[error.code] || w.errors.default);
 
@@ -39,122 +51,302 @@ async function api(method, path, body, headers = {}) {
   return data;
 }
 async function busy(button, text, work) {
-  const label = button.textContent;
-  button.disabled = true;
-  button.textContent = text;
+  const before = [...button.childNodes];
+  button.disabled = true; button.classList.add("busy"); button.replaceChildren(text);
   try { return await work(); }
   catch (error) { fail(error); }
-  finally { button.disabled = false; button.textContent = label; }
+  finally { button.disabled = false; button.classList.remove("busy"); button.replaceChildren(...before); }
 }
 const field = (label, input) => el("label", { className: "field" }, el("span", {}, label), input);
 async function copy(text) { try { await navigator.clipboard.writeText(text); toast(w.copied); } catch { prompt("", text); } }
 
+// ---------------------------------------------------------------- threads
+let scenes = [], cleanups = [];
+// Call before building a view: the new one registers its own scenes while it is built.
+function clear() { scenes.forEach(s => s.stop()); cleanups.forEach(f => f()); scenes = []; cleanups = []; }
+function show(...nodes) {
+  app.replaceChildren(...nodes.flat(3).filter(Boolean));
+  observe();
+}
+async function weave(canvas, options) {
+  let scene = { stop() {}, dye() {}, speaking: -1 };   // the page works the same without the threads
+  try { scene = new Thread.Scene(canvas, options); scenes.push(scene); await scene.start(); canvas.classList.add("ready"); }
+  catch (error) { console.warn(error); canvas.classList.add("flat"); }
+  return scene;
+}
+// The strands of an album: two guests who share a moment get the knot, the rest just cross.
+function cast(data) {
+  const color = Object.fromEntries(data.stories.map((s, i) => [s.id, YARN[i % YARN.length]]));
+  const tied = data.knots[0]?.story_ids.slice(0, 2) || [], loose = data.stories.map(s => s.id).filter(id => !tied.includes(id));
+  const strands = tied.map((id, i) => ({ id, path: "AB"[i], color: color[id] }));
+  loose.slice(0, tied.length ? 2 : 3).forEach((id, i) => strands.push({ id, path: (innerWidth < innerHeight ? "FGE" : "CDE")[i], color: color[id] }));
+  if (!strands.length) strands.push({ id: "", path: "solo", color: YARN[1] });
+  return { color, strands };
+}
+
+// ---------------------------------------------------------------- opening: the episode is the picture
+let current = null;                                   // only one voice at a time
+function hush(except) { if (current && current !== except) current.pause(); current = except; }
+
+function phrases(segments) {
+  const out = [];
+  for (const [index, s] of segments.entries()) {
+    let words = s.words?.length ? s.words.map(([text, t]) => [text, s.at + .12 + t]) : null;
+    if (!words) { const parts = s.text.split(" "); let n = 0; words = parts.map(p => { const t = s.at + n / s.text.length * s.seconds; n += p.length + 1; return [p, t]; }); }
+    let line = [];
+    words.forEach((word, i) => {
+      line.push(word);
+      const end = /[.?!…]["”»]?$/.test(word[0]), comma = /[,;:]$/.test(word[0]);
+      if (i === words.length - 1 || (end && line.length > 3) || (comma && line.length > 6) || line.length > 13) { out.push({ index, words: line, from: line[0][1] }); line = []; }
+    });
+  }
+  return out;
+}
+
+function opening(data, { title, extra, note }) {
+  const { color, strands } = data ? cast(data) : { color: {}, strands: YARN.slice(0, 4).map((c, i) => ({ path: (innerWidth < innerHeight ? "ABFG" : "ABCD")[i], color: c })) };
+  const byId = Object.fromEntries((data?.stories || []).map(s => [s.id, s]));
+  const canvas = el("canvas", { className: "cloth", "aria-hidden": "true" });
+  const head = el("div", { className: "headline" }, el("h1", {}, title), note && el("p", { className: "note" }, note));
+  const section = el("section", { className: "opening" }, canvas);
+  const labels = el("div", { className: "labels", "aria-hidden": "true" });
+  const tags = strands.filter(s => byId[s.id] && !"FG".includes(s.path)).map((s, i) => { const node = el("span", { className: s.path === "C" ? "below" : "" }, byId[s.id].guest); labels.append(node); return { node, strand: strands.indexOf(s), path: s.path }; });
+  const actions = el("div", { className: "actions" });
+  const foot = el("div", { className: "foot" }, head, actions);
+  section.append(labels, foot);
+  let scene;
+  const wide = ratio => Math.max(0, Math.min(1, (ratio - 1.6) / .3));
+  const view = (width, height) => width / height > 1.05 ? { span: 40, x: .14 - .08 * wide(width / height), y: .15 - .035 * wide(width / height) } : { span: Math.max(58, 27 * height / width), x: .01, y: .17 };
+  const ready = weave(canvas, { cloth: BLUE, view, strands }).then(s => {
+    scene = s;
+    const spots = { A: x => x > 700 ? [x * .2, 0] : [18, 0], B: x => [x * (x > 700 ? .90 : .80), 0], C: x => [x * .77, 0], D: x => [x * .935, 9999], E: x => [x * .3, 0] };
+    s.labels = tags.map(t => ({ node: t.node, strand: t.strand, at: spots[t.path] || spots.A }));
+    labels.classList.add("ready"); if (s.still && s.gl) s.draw(0);
+  });
+
+  const episode = data?.episode;
+  if (episode?.media) {
+    const audio = el("audio", { preload: "metadata", src: media(data.id, episode.media) }), { segments } = episode, lines = phrases(segments), total = episode.duration;
+    const who = el("p", { className: "who" }), line = el("p", { className: "line" });
+    const caption = el("div", { className: "caption", "aria-hidden": "true" }, who, line), pictures = el("div", { className: "speaker", "aria-hidden": "true" });
+    const label = el("span", {}, w.play), clock = el("span", { className: "clock" }, time(total));
+    const button = el("button", { type: "button", className: "white", onclick: () => audio.paused ? play() : audio.pause() }, PLAY(), PAUSE(), label, clock);
+    const range = el("input", { type: "range", min: 0, max: total, step: .1, value: 0, "aria-label": w.seek, oninput: () => { audio.currentTime = Number(range.value); tick(); } });
+    const head_ = el("i", { className: "playhead" });
+    const track = el("div", { className: "track" }, segments.map(s => el("b", { vars: { "--w": s.seconds, "--c": s.kind === "host" ? "rgb(255 255 255 / .55)" : color[s.story_id] } })), head_, range);
+    let meter, context, shown = -1, spoken = -2;
+    const play = () => {
+      if (!context) try {
+        context = new (window.AudioContext || window.webkitAudioContext)(); meter = context.createAnalyser(); meter.fftSize = 512;
+        const source = context.createMediaElementSource(audio); source.connect(meter); meter.connect(context.destination);
+        const wave = new Uint8Array(512);
+        if (scene) scene.level = () => { if (audio.paused) return 0; meter.getByteTimeDomainData(wave); let sum = 0; for (const v of wave) sum += (v - 128) ** 2; return Math.min(1, Math.sqrt(sum / 512) / 22); };
+      } catch (error) { console.warn(error); }
+      context?.resume(); hush(audio); audio.play().catch(() => fail({}));
+    };
+    let frame;
+    function tick() {
+      const t = audio.currentTime; let at = lines.findLastIndex(l => l.from <= t + .05); if (at < 0) at = 0;
+      const l = lines[at], s = segments[l.index], story = byId[s.story_id];
+      if (at !== shown) {
+        shown = at; line.replaceChildren(...l.words.map(([text]) => el("span", {}, text + " ")));
+        who.textContent = story ? story.guest : w.host; who.style.setProperty("--c", story ? color[story.id] : "#fff");
+        line.classList.remove("in"); void line.offsetWidth; line.classList.add("in");
+      }
+      l.words.forEach(([, from], i) => line.children[i].classList.toggle("said", from <= t + .08));
+      if (l.index !== spoken) {
+        spoken = l.index;
+        if (scene) scene.speaking = audio.paused ? -1 : strands.findIndex(x => x.id === s.story_id && s.story_id);
+        [...pictures.children].forEach(p => p.classList.toggle("on", p.dataset.id === s.story_id));
+        tags.forEach(g => g.node.classList.toggle("on", strands[g.strand].id === s.story_id));
+      }
+      range.value = t; range.setAttribute("aria-valuetext", time(t)); clock.textContent = time(Math.max(0, total - t)); head_.style.setProperty("--at", t / total);
+      if (!audio.paused) frame = requestAnimationFrame(tick);
+    }
+    for (const s of data.stories) if (s.photo) pictures.append(el("img", { src: media(data.id, s.photo), alt: "", "data-id": s.id, decoding: "async", loading: "lazy" }));
+    audio.addEventListener("play", () => { hush(audio); section.classList.add("live", "on"); label.textContent = w.pause; spoken = -2; cancelAnimationFrame(frame); tick(); });
+    audio.addEventListener("pause", () => { section.classList.remove("on"); label.textContent = w.play; if (scene) scene.speaking = -1; });
+    audio.addEventListener("ended", () => { section.classList.remove("live"); audio.currentTime = 0; tags.forEach(g => g.node.classList.remove("on")); tick(); });
+    actions.append(button); foot.prepend(caption); section.append(audio, pictures, track); section.seek = i => { audio.currentTime = segments[i].at; play(); section.scrollIntoView({ behavior: CALM ? "auto" : "smooth" }); };
+    cleanups.push(() => { audio.pause(); cancelAnimationFrame(frame); context?.close(); });
+  }
+  actions.append(...[extra].flat().filter(Boolean));
+  return Object.assign(section, { palette: color });
+}
+
+// Two pictures with the real knot lying across them. Scrolling pulls it tight.
+function tieing(data, knot, color) {
+  const [a, b] = knot.story_ids.map(id => data.stories.find(s => s.id === id));
+  const canvas = el("canvas", { "aria-hidden": "true" });
+  const box = el("div", { className: "tieing" }, picture(data, a, color), picture(data, b, color), canvas);
+  const view = (width, height) => ({ span: width > 700 ? 54 : 64, x: width > 700 ? 0 : -.02, y: 0 });
+  weave(canvas, { bare: true, cloth: "#8a8f9c", view, intro: false, strands: [{ path: "A", color: color[a.id] }, { path: "B", color: color[b.id] }] }).then(scene => {
+    if (CALM) return;
+    scene.tie = 0;
+    scene.pull = () => { const r = box.getBoundingClientRect(); return Math.max(0, Math.min(1, (innerHeight * .92 - r.top) / (innerHeight * .62 + r.height * .25))); };
+  });
+  return box;
+}
+function picture(data, story, color) {
+  if (story.photo) return el("img", { className: "photo", src: media(data.id, story.photo), alt: story.caption || story.guest, loading: "lazy", decoding: "async" });
+  return el("div", { className: "photo said", vars: { "--c": color[story.id] } }, el("p", {}, `“${(story.takes[0]?.transcript || "").split(/(?<=[.?!])\s/)[0].slice(0, 150)}”`));
+}
+
+function voice(id, story, color) {
+  let i = 0;
+  const audio = new Audio(), text = el("span", {}, w.listenTo(story.guest));
+  const button = el("button", { type: "button", className: "listen", vars: { "--c": color }, onclick: () => { if (!audio.paused) return audio.pause(); if (!audio.src) audio.src = media(id, story.takes[0].media); hush(audio); audio.play().catch(fail); } }, PLAY(), PAUSE(), text);
+  audio.addEventListener("play", () => button.classList.add("on"));
+  audio.addEventListener("pause", () => button.classList.remove("on"));
+  audio.addEventListener("ended", () => { i = (i + 1) % story.takes.length; audio.src = media(id, story.takes[i].media); if (i) audio.play().catch(() => {}); });
+  cleanups.push(() => audio.pause());
+  return button;
+}
+const whole = text => text.split(/(Forget-Me-Knot)/).map(t => t === "Forget-Me-Knot" ? el("span", { className: "whole" }, t) : t);
+const caption = (title, text) => el("figcaption", {}, el("h3", {}, title), el("p", {}, text));
+const words = story => el("blockquote", {}, story.takes.map(t => el("p", {}, t.transcript)));
+
 // ---------------------------------------------------------------- landing
-function landing() {
-  const kind = el("select", {}, Object.entries(w.kinds).map(([value, text]) => el("option", { value }, text)));
-  const title = el("input", { required: true, maxLength: 80, placeholder: w.titleHint });
-  const who = el("input", { required: true, maxLength: 200, placeholder: w.whoHint });
-  const speak = el("select", {}, el("option", { value: "en" }, "English"), el("option", { value: "es" }, "Español"));
+function landing(data) {
+  clear();
+  const start = el("a", { className: "button clear", href: "#new" }, w.navStart);
+  const top = opening(data, { title: w.headline, extra: start });
+  const under = drawn("0 0 300 22", [{ d: "M3 12C40 4 70 19 108 11s66-8 98 1 60 3 91-4", pathLength: 1 }], { class: "under", preserveAspectRatio: "none" });
+  const lead = el("section", { className: "lead reveal" }, el("p", {}, whole(w.lead[0]), el("span", { className: "same" }, w.lead[1], under), w.lead[2]));
+  show(top, lead, data?.knots[0] && work(data, top.palette),
+    el("section", { className: "honest" }, el("h2", {}, w.honest), el("div", {}, w.rules.map(r => el("p", {}, r)))), form());
+}
+
+function work(data, color) {
+  const [first, second] = data.knots[0].story_ids.map(id => data.stories.find(s => s.id === id));
+  const { segments } = data.episode, guest = id => data.stories.find(s => s.id === id)?.guest || w.host;
+  const [tieTitle, tieText] = w.tie(first.guest, second.guest, data.knots[0].topics[0]);
+  // Written as it is heard, then the question.
+  const said = first.takes[0].transcript.split(" ").slice(0, 34), typed = el("p", { className: "typed" }, said.map((t, i) => el("span", { vars: { "--i": i } }, t + " ")));
+  const tell = el("div", { className: "tile tell reveal" }, el("p", { className: "who" }, first.guest), typed, el("p", { className: "asks", vars: { "--i": said.length + 6 } }, first.question));
+  const card = el("div", { className: "tile scan" }, el("div", { className: "tent" }, el("p", {}, data.question), el("img", { src: `/qr/${data.id}.svg`, alt: "", loading: "lazy" }), el("small", {}, data.title)));
+  const strip = el("div", { className: "tile cutting" }, el("ol", {}, segments.map(s => el("li", { className: s.kind, vars: { "--w": s.seconds, "--c": s.kind === "host" ? "#1b2140" : color[s.story_id] } }, el("b", {}, guest(s.story_id)), el("span", {}, time(s.seconds))))));
+  const fan = el("div", { className: "tile fan" }, data.stories.filter(s => s.photo).slice(0, 4).map((s, i) => el("img", { src: media(data.id, s.photo), alt: s.caption, loading: "lazy", vars: { "--i": i } })));
+  return el("section", { className: "work", id: "how" },
+    el("figure", { className: "f1" }, card, caption(...w.scan)), el("figure", { className: "f2" }, tell, caption(...w.speak)),
+    el("figure", { className: "f3" }, tieing(data, data.knots[0], color), caption(tieTitle, tieText)),
+    el("figure", { className: "f4" }, strip, caption(...w.clip)), el("figure", { className: "f5" }, fan, caption(w.keep[0], data.in_box ? w.keep[1](data.in_box) : w.keep[2])));
+}
+
+function form() {
+  const grow = input => {
+    if (CSS.supports("field-sizing", "content")) return input;
+    const fit = () => { input.style.width = `${Math.max((input.value || input.placeholder).length, 4) }ch`; }; input.addEventListener("input", fit); fit(); return input; };
+  const kind = el("select", { "aria-label": w.formKind }, Object.entries(w.kindIn).map(([value, text]) => el("option", { value }, text)));
+  const who = grow(el("input", { required: true, maxLength: 200, placeholder: w.whoHint, "aria-label": w.formWho, autocomplete: "off" }));
+  const title = grow(el("input", { required: true, maxLength: 80, placeholder: w.titleHint, "aria-label": w.formTitle, autocomplete: "off" }));
+  const speak = el("select", { "aria-label": w.formLang }, el("option", { value: "en" }, "English"), el("option", { value: "es" }, "español"));
   speak.value = lang;
-  const go = el("button", { type: "submit" }, w.create);
-  const form = el("form", { className: "sheet", id: "new", onsubmit: event => {
+  const go = el("button", { type: "submit" }, w.create), f = w.form;
+  return el("section", { className: "begin", id: "new" }, el("h2", {}, w.startTitle), el("form", { onsubmit: event => {
     event.preventDefault();
     busy(go, w.create, async () => {
       const honorees = who.value.split(/,|&|\s(?:y|e|and)\s/i).map(n => n.trim()).filter(Boolean);
       const made = await api("POST", "/api/events", { kind: kind.value, title: title.value, honorees, lang: speak.value });
       location.href = `/o/${made.id}#${made.key}`;
     });
-  } }, el("h2", {}, w.makeOne), field(w.kind, kind), field(w.titleLabel, title), field(w.who, who), field(w.langLabel, speak), go);
-  show(el("section", { className: "hero" }, el("div", {}, el("h1", {}, w.headline), el("p", { className: "lead" }, w.lead),
-    health.demo && el("a", { className: "button", href: `/a/${health.demo}` }, w.seeDemo)), form));
+  } }, el("p", { className: "sentence" }, f.a, " ", kind, " ", f.b, " ", who, f.end, " ", f.c, " ", title, f.end, " ", f.d, " ", speak, f.end), go));
 }
 
 // ---------------------------------------------------------------- guest
-function recorder(onReady) {
+function recorder(scene, stage, onReady) {
   const box = el("div", { className: "recorder" });
   let machine, timer, url;
   const file = el("input", { type: "file", accept: "audio/*", className: "sr", onchange: () => file.files[0] && ready(file.files[0]) });
-  const idle = again => {
-    box.replaceChildren(el("button", { type: "button", className: "record", onclick: start }, again ? w.recordAgain : w.record),
-      el("p", { className: "note" }, w.upTo), el("label", { className: "link" }, w.useFile, file));
-  };
+  const idle = again => box.replaceChildren(el("button", { type: "button", className: again ? "clear" : "record", onclick: start }, again ? w.recordAgain : el("i", {}), !again && el("span", {}, w.record)),
+    el("p", { className: "note" }, w.upTo, " · ", el("label", { className: "link" }, w.useFile, file)));
   async function start() {
-    onReady(null);
-    machine = new Recorder();
-    const clock = el("span", { className: "clock" }, "0:00"), bar = el("i", {});
-    try { await machine.start(v => { bar.style.transform = `scaleX(${0.04 + v * 0.96})`; }); }
-    catch { return fail({ code: "mic" }); }
-    let left = 0;
-    timer = setInterval(() => { left += 1; clock.textContent = time(left); if (left >= 120) stop(); }, 1000);
-    box.replaceChildren(el("button", { type: "button", className: "record on", onclick: stop }, w.stop), clock, el("div", { className: "meter" }, bar));
+    hush(null); onReady(null); machine = new Recorder(); let level = 0;
+    const clock = el("span", { className: "clock" }, "0:00");
+    try { await machine.start(v => { level = v; }); } catch { return fail({ code: "mic" }); }
+    scene.speaking = 0; scene.level = () => Math.min(1, level * 1.5); scene.dye(AIR); stage.classList.add("air");
+    let passed = 0;
+    timer = setInterval(() => { passed += 1; clock.textContent = time(passed); if (passed >= 120) stop(); }, 1000);
+    box.replaceChildren(el("button", { type: "button", className: "record on", onclick: stop }, el("i", {}), el("span", {}, w.stop)), el("p", { className: "note" }, w.onAir, " ", clock));
+    box.querySelector("button").focus({ preventScroll: true });
   }
-  async function stop() { clearInterval(timer); ready(await machine.stop()); }
+  const quiet = () => { clearInterval(timer); scene.speaking = -1; scene.level = () => 0; scene.dye(BLUE); stage.classList.remove("air"); };
+  async function stop() { quiet(); ready(await machine.stop()); }
   async function ready(blob) {
     try {
       const { wav, seconds } = await toWav(blob);
-      if (seconds < 1 || seconds > 124) { idle(true); return fail({ code: "bad_length" }); }
-      URL.revokeObjectURL(url);
-      url = URL.createObjectURL(wav);
-      idle(true);
-      box.prepend(el("audio", { controls: true, src: url }));
-      onReady(wav);
+      if (seconds < 1 || seconds > 124) { idle(false); return fail({ code: "bad_length" }); }
+      URL.revokeObjectURL(url); url = URL.createObjectURL(wav);
+      idle(true); box.prepend(el("audio", { controls: true, src: url })); onReady(wav);
     } catch { idle(false); fail({ code: "audio" }); }
   }
+  cleanups.push(() => { if (machine?.media?.state === "recording") machine.release(); clearInterval(timer); });
   idle(false);
   return box;
 }
 
+function stage(event, color, big, ...rest) {
+  const canvas = el("canvas", { className: "cloth", "aria-hidden": "true" });
+  const section = el("section", { className: "stage" }, canvas, el("div", { className: "ask" }, el("h1", {}, big)), el("div", { className: "controls" }));
+  const scene = { dye() {}, speaking: -1 };
+  section.weave = async (strands = [{ path: "solo", color }], view = (width, height) => ({ span: width > height ? 30 : 46, x: 0, y: width > height ? .03 : .04 }), intro = false) => {
+    const real = await weave(canvas, { cloth: BLUE, view, strands, intro });
+    section.scene = real; return real;
+  };
+  section.append(...rest);
+  return Object.assign(section, { proxy: new Proxy(scene, { get: (_, k) => { const s = section.scene || scene, v = s[k]; return typeof v === "function" ? v.bind(s) : v; }, set: (_, k, v) => { (section.scene || scene)[k] = v; return true; } }) });
+}
+
 async function guest(id) {
   const event = await api("GET", `/api/events/${id}`);
-  setLang(event.lang, false);
-  const top = el("section", { className: "ask" }, el("p", { className: "event" }, event.title), el("h1", {}, event.question),
-    event.voices > 0 && el("p", { className: "note" }, w.voices(event.voices)));
-  if (event.read_only) return show(top, el("p", {}, w.readonly), el("a", { className: "button", href: `/a/${id}` }, w.openAlbum));
-
+  setLang(event.lang, false); document.title = event.title;
+  clear();
+  const color = YARN[(event.voices + 1) % YARN.length];
+  const first = stage(event, color, event.question);
+  first.classList.add("short");
+  if (event.read_only) {
+    show(first, el("section", { className: "sheet" }, el("p", { className: "lead-in" }, w.readonly), el("a", { className: "button", href: `/a/${id}` }, w.openAlbum)));
+    return first.weave();
+  }
   let photo = null;
   const name = el("input", { required: true, maxLength: 40, autocomplete: "given-name", value: store.get("fmk-name") || "" });
-  const preview = el("img", { alt: "", hidden: true });
-  const pick = el("span", {}, w.photo);
+  const preview = el("img", { alt: "", hidden: true }), pick = el("span", {}, w.photo);
   const picker = el("input", { type: "file", accept: "image/*", className: "sr", onchange: async () => {
     if (!picker.files[0]) return;
     try { photo = await toJpeg(picker.files[0]); preview.src = URL.createObjectURL(photo); preview.hidden = false; pick.textContent = w.photoChange; caption.hidden = false; }
     catch { fail({ code: "photo" }); }
   } });
-  const captionInput = el("input", { maxLength: 120 });
-  const caption = field(w.caption, captionInput);
+  const captionInput = el("input", { maxLength: 120 }), caption = field(w.caption, captionInput);
   caption.hidden = true;
   const yes = el("input", { type: "checkbox", required: true });
-  const go = el("button", { type: "submit" }, w.goRecord);
   const form = el("form", { className: "sheet", onsubmit: e => { e.preventDefault(); store.set("fmk-name", name.value); tell(); } },
-    event.threads.map(t => el("p", { className: "thread" }, w.loose(t.word, t.guest))),
-    field(w.name, name), el("label", { className: "print pick" }, preview, pick, picker), caption,
-    el("label", { className: "check" }, yes, el("span", {}, w.consent(names(event.honorees)))), el("p", { className: "note" }, event.box ? w.consentBox : w.consentMore), go);
-  show(top, form);
+    event.threads.length > 0 && el("div", { className: "threads" }, event.threads.map((t, i) => el("p", { vars: { "--c": YARN[i] } }, w.loose(t.word, t.guest)))),
+    field(w.name, name), el("label", { className: "pick" }, preview, pick, picker), caption,
+    el("label", { className: "check" }, yes, el("span", {}, w.consent(names(event.honorees)), " ", event.box ? w.consentBox : w.consentMore)),
+    el("button", { type: "submit" }, w.goRecord));
+  show(first, form); first.weave();
 
   let story = null;
-  const headers = () => ({ "X-Story-Token": story.token });
-  const base = () => `/api/events/${id}/stories/${story.id}`;
+  const headers = () => ({ "X-Story-Token": story.token }), base = () => `/api/events/${id}/stories/${story.id}`;
 
+  function record(question, label, work, after) {
+    clear(); let wav = null; const s = stage(event, color, question);
+    const send = el("button", { type: "button", className: "white", hidden: true, onclick: () => busy(send, w.sending, () => work(wav)) }, label);
+    s.querySelector(".controls").append(recorder(s.proxy, s, v => { wav = v; send.hidden = !v; }), send, ...(after || []));
+    show(s); scrollTo(0, 0); app.focus({ preventScroll: true }); s.weave();
+    return s;
+  }
   function tell() {
-    let wav = null;
-    const send = el("button", { type: "button", disabled: true, onclick: () => busy(send, w.sending, async () => {
+    record(event.question, w.send, async wav => {
       if (!story) story = await api("POST", `/api/events/${id}/stories`, { guest: name.value, caption: captionInput.value, consent: yes.checked });
       if (photo) { await api("PUT", base() + "/photo", photo, headers()); photo = null; }
       more(await api("POST", base() + "/takes", wav, headers()));
-    }) }, w.send);
-    show(top, el("section", { className: "sheet" }, recorder(v => { wav = v; send.disabled = !v; }), send));
-    app.focus();
+    });
   }
   function more(reply) {
-    let wav = null;
-    const send = el("button", { type: "button", disabled: true, onclick: () => busy(send, w.sending, async () => {
-      await api("POST", base() + "/takes", wav, headers());
-      done();
-    }) }, w.answer);
-    show(el("section", { className: "ask" }, el("p", { className: "event" }, w.oneMore), el("h1", {}, reply.question)),
-      el("section", { className: "sheet" }, recorder(v => { wav = v; send.disabled = !v; }), send, el("button", { type: "button", className: "quiet", onclick: done }, w.skip)),
-      el("section", { className: "heard" }, el("h2", {}, w.heard), el("blockquote", {}, reply.transcript)));
-    app.focus();
+    const s = record(reply.question, w.answer, async wav => { await api("POST", base() + "/takes", wav, headers()); done(); },
+      [el("button", { type: "button", className: "clear", onclick: done }, w.skip)]);
+    s.after(el("section", { className: "heard" }, el("h2", {}, w.heard), el("blockquote", {}, reply.transcript)));
   }
   function done() {
     const zone = el("div", { className: "row" });
@@ -163,10 +355,12 @@ async function guest(id) {
         try { const r = await api("DELETE", base(), undefined, headers()); zone.replaceChildren(el("span", {}, r.in_box ? w.removedBox : w.removed)); }
         catch (error) { fail(error); }
       } }, w.yes), el("button", { type: "button", className: "quiet", onclick: ask }, w.no)) }, w.remove));
-    ask();
-    show(el("section", { className: "ask" }, el("p", { className: "event" }, event.title), el("h1", {}, w.thanks), el("p", { className: "lead" }, w.thanksMore)),
-      el("div", { className: "row" }, el("a", { className: "button", href: `/a/${id}` }, w.openAlbum), el("button", { type: "button", className: "quiet", onclick: () => guest(id).catch(fail) }, w.another)), zone);
-    app.focus();
+    ask(); clear();
+    const s = stage(event, color, w.thanks); s.classList.add("short");
+    show(s, el("section", { className: "sheet" }, el("p", { className: "lead-in" }, w.thanksMore),
+      el("div", { className: "row" }, el("a", { className: "button", href: `/a/${id}` }, w.openAlbum), el("button", { type: "button", className: "quiet", onclick: () => guest(id).catch(fail) }, w.another)), zone));
+    scrollTo(0, 0); app.focus({ preventScroll: true });
+    s.weave([{ path: "A", color: YARN[(event.voices) % YARN.length] }, { path: "B", color }], (width, height) => ({ span: Math.max(40, 30 * height / width), x: 0, y: .16 }), true);
   }
 }
 
@@ -174,97 +368,92 @@ async function guest(id) {
 async function desk(id) {
   const key = { "X-Organizer-Key": location.hash.slice(1) };
   const data = await api("GET", `/api/events/${id}/desk`, undefined, key);
-  setLang(data.lang, false);
-  const again = () => desk(id).catch(fail);
-  const link = `${location.origin}/g/${id}`;
-  const act = (path, body) => api("POST", `/api/events/${id}${path}`, body, key);
-  const ready = data.stories.some(s => s.approved);
-
-  const cards = data.stories.map(s => {
+  setLang(data.lang, false); document.title = data.title;
+  clear();
+  const again = () => desk(id).catch(fail), link = `${location.origin}/g/${id}`;
+  const act = (path, body) => api("POST", `/api/events/${id}${path}`, body, key), ready = data.stories.some(s => s.approved);
+  const cards = data.stories.map((s, i) => {
     const swap = el("button", { type: "button", className: s.approved ? "quiet" : "", disabled: data.read_only, onclick: () => busy(swap, "…", async () => { await act(`/stories/${s.id}/approve`, { approved: !s.approved }); await again(); }) }, s.approved ? w.unapprove : w.approve);
-    return el("article", { className: "story" }, s.photo && el("img", { className: "thumb", src: `/media/${id}/${s.photo}`, alt: s.caption }),
-      el("div", {}, el("h3", {}, s.guest), el("p", { className: s.approved ? "state yes" : "state" }, s.approved ? w.included : w.waiting),
-        s.takes.map((t, i) => [i > 0 && el("p", { className: "note" }, s.question), el("blockquote", {}, t.transcript), el("audio", { controls: true, preload: "none", src: `/media/${id}/${t.media}` })]).flat(), swap));
+    return el("article", { className: "story", vars: { "--c": YARN[i % YARN.length] } }, s.photo ? el("img", { src: media(id, s.photo), alt: s.caption }) : el("div", { className: "swatch" }),
+      el("div", {}, el("header", {}, el("h3", {}, s.guest), el("p", { className: s.approved ? "state yes" : "state" }, s.approved ? w.included : w.waiting)),
+        s.takes.map((t, n) => [n > 0 && el("p", { className: "note" }, s.question), el("blockquote", {}, t.transcript), el("audio", { controls: true, preload: "none", src: media(id, t.media) })]), swap));
   });
   const cut = el("button", { type: "button", disabled: !ready || data.read_only, onclick: () => busy(cut, w.cutting, async () => { await act("/episode", {}); await again(); }) }, data.episode.media ? w.recut : w.cut);
   const box = el("button", { type: "button", className: "quiet", disabled: !ready || data.read_only, onclick: () => busy(box, w.boxing, async () => { await act("/archive", {}); await again(); }) }, w.box);
-  show(el("section", { className: "ask" }, el("p", { className: "event" }, w.kinds[data.kind]), el("h1", {}, data.title), el("p", { className: "keep" }, w.saveLink, " ", el("button", { type: "button", className: "quiet", onclick: () => copy(location.href) }, w.copyKey))),
+  show(el("section", { className: "desk-head" }, el("h1", {}, data.title), el("p", {}, w.saveLink, " ", el("button", { type: "button", className: "text", onclick: () => copy(location.href) }, w.copyKey))),
     el("div", { className: "desk" },
-      el("section", { className: "sheet invite" }, el("h2", {}, w.invite), el("a", { href: `/g/${id}` }, el("img", { src: `/qr/${id}.svg`, alt: link, className: "qr" })), el("p", { className: "note" }, w.inviteMore), el("button", { type: "button", onclick: () => copy(link) }, w.copy)),
-      el("section", {}, el("h2", {}, w.stories), cards.length ? cards : el("p", {}, w.none), el("button", { type: "button", className: "quiet", onclick: again }, w.refresh)),
-      el("section", { className: "sheet" }, el("h2", {}, w.episode), data.episode.media ? el("audio", { controls: true, src: `/media/${id}/${data.episode.media}` }) : !ready && el("p", { className: "note" }, w.needOne), cut,
+      el("section", { className: "invite" }, el("h2", {}, w.invite), el("a", { href: `/g/${id}`, className: "qr" }, el("img", { src: `/qr/${id}.svg`, alt: link })), el("p", { className: "note" }, w.inviteMore), el("button", { type: "button", onclick: () => copy(link) }, w.copy)),
+      el("section", { className: "list" }, el("h2", {}, w.stories), cards.length ? cards : el("p", { className: "empty" }, w.none), el("button", { type: "button", className: "quiet", onclick: again }, w.refresh)),
+      el("section", { className: "episode" }, el("h2", {}, w.episode), data.episode.media ? el("audio", { controls: true, src: media(id, data.episode.media) }) : !ready && el("p", { className: "note" }, w.needOne), cut,
         el("a", { className: "button quiet", href: `/a/${id}` }, w.openAlbum), data.box && box, data.box && el("p", { className: "note" }, data.archive.files ? w.boxed(data.archive.files) + ". " : "", w.boxNote))));
 }
 
 // ---------------------------------------------------------------- album
-let playing = null;
-function playStory(id, story, button) {
-  if (playing) { const same = playing.button === button; playing.stop(); if (same) return; }
-  let i = 0;
-  const audio = new Audio();
-  const stop = () => { audio.pause(); button.classList.remove("on"); playing = null; };
-  const next = () => { if (i >= story.takes.length) return stop(); audio.src = `/media/${id}/${story.takes[i++].media}`; audio.play().catch(stop); };
-  audio.onended = next;
-  playing = { button, stop };
-  button.classList.add("on");
-  next();
-}
-function print(id, story) {
-  const play = el("button", { type: "button", className: "play", "aria-label": `${w.play}: ${story.guest}`, onclick: () => playStory(id, story, play) });
-  return el("figure", { className: story.photo ? "print" : "print bare" }, story.photo && el("img", { src: `/media/${id}/${story.photo}`, alt: story.caption || story.guest, loading: "lazy" }),
-    el("figcaption", {}, play, el("div", {}, el("strong", {}, story.guest), story.caption && el("span", {}, story.caption))),
-    el("blockquote", {}, story.takes.map(t => t.transcript).join(" ")));
-}
 async function album(id) {
   const data = await api("GET", `/api/events/${id}/album`);
-  setLang(data.lang, false);
-  const byId = Object.fromEntries(data.stories.map(s => [s.id, s]));
-  const tied = new Set(data.knots.flatMap(k => k.story_ids));
-  const alone = data.stories.filter(s => !tied.has(s.id));
-  const episode = data.episode.media ? player(id, data, byId) : el("p", { className: "note" }, data.stories.length ? w.noEpisode : w.emptyAlbum);
-  show(el("section", { className: "cover" }, el("p", { className: "event" }, w.kinds[data.kind]), el("h1", {}, data.title), data.read_only && el("p", { className: "note" }, w.example), episode),
-    data.knots.map(k => el("section", { className: "knot" }, el("header", {}, el("h2", {}, k.topics[0]), el("p", {}, w.knotOf(k.story_ids.length))), el("div", { className: "prints" }, k.story_ids.map(s => print(id, byId[s]))))),
-    alone.length > 0 && el("section", { className: "alone" }, el("div", { className: "prints" }, alone.map(s => print(id, s)))),
-    data.episode.media && reasons(data, byId),
-    !data.read_only && el("p", {}, el("a", { className: "button", href: `/g/${id}` }, w.tell)));
+  setLang(data.lang, false); document.title = data.title;
+  clear();
+  const byId = Object.fromEntries(data.stories.map(s => [s.id, s])), tied = new Set(data.knots.flatMap(k => k.story_ids));
+  const alone = data.stories.filter(s => !tied.has(s.id)), tell = el("a", { className: "button clear", href: `/g/${id}` }, data.stories.length ? w.begin : w.notYet);
+  const note = data.read_only ? w.example : data.episode.media ? null : data.stories.length ? w.noEpisode : w.emptyAlbum;
+  const top = opening(data, { title: data.title, note, extra: !data.read_only && tell }), color = top.palette;
+  const card = s => el("div", { className: "telling" }, el("h3", {}, s.guest), s.caption && el("p", { className: "grey" }, s.caption), words(s), voice(id, s, color[s.id]));
+  show(top,
+    data.knots.map((k, i) => { const list = k.story_ids.map(s => byId[s]); return el("section", { className: "moment" }, el("h2", {}, k.topics[0]), el("p", { className: "sub" }, w.remember(names(list.map(s => s.guest)), list.length)),
+      i === 0 && tieing(data, k, color), i > 0 && el("div", { className: "pair" }, list.slice(0, 2).map(s => picture(data, s, color))), el("div", { className: "pair" }, list.slice(0, 2).map(card)), list.slice(2).map(s => el("div", { className: "pair" }, picture(data, s, color), card(s)))); }),
+    alone.length > 0 && el("section", { className: "alone" }, tied.size > 0 && el("h2", {}, w.alone), el("div", {}, alone.map(s => el("figure", {}, picture(data, s, color), card(s))))),
+    data.episode.media && reasons(data, byId, color, top),
+    !data.read_only && el("section", { className: "closing" }, el("h2", {}, data.question), el("a", { className: "button", href: `/g/${id}` }, w.begin)),
+    data.read_only && form());
 }
-function player(id, data, byId) {
-  const { segments, media } = data.episode;
-  const audio = el("audio", { controls: true, preload: "metadata", src: `/media/${id}/${media}` });
-  const lines = segments.map(s => el("li", { className: s.kind }, el("button", { type: "button", onclick: () => { audio.currentTime = s.at; audio.play(); } }, el("b", {}, s.kind === "host" ? w.host : byId[s.story_id]?.guest || ""), el("span", {}, s.text))));
-  audio.addEventListener("play", () => playing && playing.stop());
-  audio.addEventListener("timeupdate", () => segments.forEach((s, i) => lines[i].classList.toggle("now", audio.currentTime >= s.at - 0.2 && audio.currentTime < s.at + s.seconds)));
-  return el("div", { className: "player" }, audio, el("ol", { className: "script" }, lines));
-}
-function reasons(data, byId) {
+function reasons(data, byId, color, top) {
   const why = s => s.reason.startsWith("knot:") ? w.why.knot(s.reason.slice(5)) : w.why.solo;
-  return el("details", {}, el("summary", {}, w.how), el("p", {}, w.howLead), el("ul", {},
-    data.episode.segments.filter(s => s.kind === "clip").map(s => el("li", {}, el("b", {}, byId[s.story_id]?.guest || ""), ` ${time(s.seconds)}. ${why(s)}.`)),
-    data.episode.skipped.filter(s => s.reason !== "not_approved").map(s => el("li", { className: "out" }, el("b", {}, s.guest), ` ${w.out[s.reason]}.`))));
+  return el("section", { className: "why" }, el("div", {}, el("h2", {}, w.how), el("p", {}, w.rules[0], " ", w.rules[1])),
+    el("ol", {}, data.episode.segments.map((s, i) => s.kind === "clip" && el("li", { vars: { "--c": color[s.story_id], "--w": s.seconds } }, el("button", { type: "button", onclick: () => top.seek(i) }, el("b", {}, byId[s.story_id]?.guest || ""), el("span", {}, why(s)), el("time", {}, time(s.seconds)), el("i", {})))),
+      data.episode.skipped.filter(s => s.reason !== "not_approved").map(s => el("li", { className: "out" }, el("b", {}, s.guest), el("span", {}, w.out[s.reason])))));
 }
 
 // ---------------------------------------------------------------- start
+function observe() {
+  const seen = new IntersectionObserver(list => list.forEach(e => { if (e.isIntersecting) { e.target.classList.add("seen"); seen.unobserve(e.target); } }), { rootMargin: "0px 0px -18% 0px" });
+  app.querySelectorAll(".reveal").forEach(n => seen.observe(n));
+  const bar = document.getElementById("bar"), dark = app.querySelector(".opening, .stage");
+  let last = scrollY;
+  const over = () => {
+    const light = Boolean(dark) && dark.getBoundingClientRect().bottom > 40 && dark.getBoundingClientRect().top < 40;
+    bar.classList.toggle("light", light);
+    if (Math.abs(scrollY - last) > 6 || scrollY < 40) { bar.classList.toggle("away", scrollY > last && scrollY > 120); last = scrollY; }
+  };
+  over(); addEventListener("scroll", over, { passive: true });
+  cleanups.push(() => { seen.disconnect(); removeEventListener("scroll", over); });
+}
 function setLang(value, keep = true) {
   lang = value; w = WORDS[value];
   if (keep) store.set("fmk-lang", value);
   document.documentElement.lang = value;
-  document.getElementById("lang").textContent = w.other;
   document.getElementById("testing").textContent = w.testing;
+  document.querySelector(".skip").textContent = w.skip;
+  const inside = location.pathname !== "/";              // inside an event its own language rules
+  document.getElementById("nav").replaceChildren(...[!inside && health.demo && el("a", { href: `/a/${health.demo}` }, w.navExample), !inside && el("a", { href: CODE }, w.navCode),
+    !inside && el("button", { type: "button", id: "lang", onclick: () => { setLang(lang === "es" ? "en" : "es"); landing(demo); } }, w.other)].filter(Boolean));
+  document.getElementById("foot").replaceChildren(...(/^\/(g|o)\//.test(location.pathname) ? [] : [el("p", {}, w.foot), el("a", { href: CODE }, "GitHub")]));
 }
+let demo = null;
 async function start() {
-  setLang(lang, false);
   const [, page, id] = location.pathname.split("/");
-  // Inside an event its own language rules; the switch belongs to the front page.
-  document.getElementById("lang").hidden = Boolean(id);
   try {
-    health = await api("GET", "/api/health");
+    health = await api("GET", "/api/health"); setLang(lang, false);
     document.getElementById("testing").hidden = health.speech !== "test";
-    await (page === "g" ? guest(id) : page === "o" ? desk(id) : page === "a" ? album(id) : landing());
+    if (page === "g") return await guest(id);
+    if (page === "o") return await desk(id);
+    if (page === "a") return await album(id);
+    if (health.demo) demo = await api("GET", `/api/events/${health.demo}/album`).catch(() => null);
+    landing(demo);
+    if (location.hash === "#new") document.getElementById("new").scrollIntoView();
   } catch (error) {
     if (!error.code) console.error(error);
-    show(el("section", { className: "ask" }, el("h1", {}, w.errors[error.code] || w.errors.default)));
+    clear(); show(el("section", { className: "desk-head" }, el("h1", {}, w.errors[error.code] || w.errors.default), el("p", {}, el("a", { href: "/" }, "Forget-Me-Knot"))));
   }
 }
-document.getElementById("lang").addEventListener("click", () => { setLang(lang === "es" ? "en" : "es"); landing(); });
-window.addEventListener("hashchange", start);
+addEventListener("hashchange", () => location.pathname.startsWith("/o/") && start());
 start();

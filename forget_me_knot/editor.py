@@ -1,6 +1,6 @@
 """Cuts the episode. Rules pick every clip and write down the reason."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 from .knots import find_knots, ignored_words
 from .phrases import PHRASES, join_names
@@ -22,6 +22,7 @@ class Segment:
     start: float = 0.0
     end: float = 0.0
     reason: str = ""
+    words: list = field(default_factory=list)      # [[word, seconds from the start of the clip]]
 
 
 def sentences(words) -> list:
@@ -90,7 +91,8 @@ def cut_episode(event, budget=EPISODE_SECONDS) -> dict:
             take, run = best_clip(story, knot.keys if knot else set(), share, ignore)
             block.append(Segment("clip", " ".join(w.text for w in run), run[-1].end - run[0].start, story.id,
                                  take.media, run[0].start, run[-1].end,
-                                 "knot:" + ", ".join(knot.topics) if knot else "solo"))
+                                 "knot:" + ", ".join(knot.topics) if knot else "solo",
+                                 [[w.text, round(w.start - run[0].start, 2)] for w in run]))
         # A knot needs at least two voices; if only part fits, keep the ones that do.
         kept, used = [], 0.0
         for clip in block:
