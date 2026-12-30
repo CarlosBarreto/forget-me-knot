@@ -6,6 +6,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import threading
 import time
 from collections import defaultdict, deque
@@ -22,6 +23,8 @@ from .phrases import KINDS, PHRASES, opening_question
 
 MAX_TAKE_SECONDS = 125
 MAX_STORIES = 60
+KEEP_FREE = 2_000_000_000        # bytes of disk that uploads never touch
+TRY_SHARE = 0.5                  # trying the example may use half of the day, never what real parties need
 SAFE_ID = re.compile(r"[A-Za-z0-9_-]{6,40}")
 
 
@@ -72,14 +75,18 @@ class Limits:
             if len(self.visits) > 5000:
                 self.visits = defaultdict(deque, {k: v for k, v in self.visits.items() if v and stamp - v[-1] < self.window})
 
-    def spend(self, amount):
+    def spend(self, amount, share=1.0):
         with self.lock:
             today = now()[:10]
             if today != self.day:
                 self.day, self.spent = today, 0.0
-            if self.spent + amount > self.daily:
+            if self.spent + amount > self.daily * share:
                 raise Problem(429, "daily_limit")
             self.spent += amount
+
+    def refund(self, amount):
+        with self.lock:
+            self.spent = max(0.0, self.spent - amount)
 
 
 class Service:
@@ -113,6 +120,8 @@ class Service:
         os.replace(temporary, path)
 
     def _keep(self, event_id, data, suffix) -> str:
+        if shutil.disk_usage(self.root).free < KEEP_FREE:
+            raise Problem(507, "full")
         name = secrets.token_urlsafe(12) + suffix
         (self._dir(event_id) / name).write_bytes(data)
         return name
@@ -163,10 +172,16 @@ class Service:
     # -- guests -----------------------------------------------------------
     def invitation(self, event_id) -> dict:
         event = self.load(event_id)
-        return {"id": event.id, "kind": event.kind, "title": event.title, "honorees": event.honorees,
+        known = find_knots(event)[:1] if event.read_only else []        # something to say when trying the example
+        return {"hint": {"word": known[0].topics[0], "guests": self._guests(event, known[0])} if known else None,
+                "id": event.id, "kind": event.kind, "title": event.title, "honorees": event.honorees,
                 "lang": event.lang, "question": opening_question(event), "threads": loose_threads(event),
                 "voices": len(event.approved()), "box": self.can_archive(event), "cover": cover_of(event),
                 "note": note_id(event.id), "read_only": event.read_only, "max_seconds": 120}
+
+    @staticmethod
+    def _guests(event, knot) -> list:
+        return [s.guest for s in event.stories if s.id in knot.story_ids]
 
     def note(self, note) -> dict:
         """What a stranger sees when a guest posts that they left a story: no voices, no names, no way in."""
@@ -181,7 +196,7 @@ class Service:
             event = self.load(event_id)
             if event.read_only:
                 raise Problem(403, "read_only")
-            if len(event.stories) >= MAX_STORIES:
+            if sum(bool(s.takes) for s in event.stories) >= MAX_STORIES or len(event.stories) >= 5 * MAX_STORIES:
                 raise Problem(429, "event_full")
             story = Story(secrets.token_urlsafe(8), secrets.token_urlsafe(18), clean(data.get("guest"), 40), now(),
                           clean(data.get("caption"), 120, required=False))
@@ -210,11 +225,8 @@ class Service:
         self._drop(event_id, old)
         return {"ok": True}
 
-    def add_take(self, event_id, story_id, token, data) -> dict:
-        event = self.load(event_id)
-        story = self._story(event, story_id, token or "")
-        if len(story.takes) >= 2 or story.approved:
-            raise Problem(409, "story_done")
+    def _listen(self, data, lang, share=1.0):
+        """(wav, seconds, words) of a recording, or the reason it cannot be used."""
         try:
             samples = read_wav(data)
         except ValueError:
@@ -222,26 +234,58 @@ class Service:
         length = seconds(samples)
         if not 1 <= length <= MAX_TAKE_SECONDS:
             raise Problem(400, "bad_length")
-        self.limits.spend(length)
+        self.limits.spend(length, share)
         wav = write_wav(samples)
         try:
-            words = self.speech.transcribe(wav, event.lang)
+            words = self.speech.transcribe(wav, lang)
         except ConnectorError as error:
+            self.limits.refund(length)                 # nobody was heard: it does not count against the day
             print(f"transcribe failed: {error}", flush=True)
             raise Problem(502, "speech_down") from None
         if not words:
             raise Problem(422, "heard_nothing")
+        return wav, length, words
+
+    @staticmethod
+    def _place(story, wanted) -> int:
+        """Which take this is. A phone that lost the answer sends the same number again."""
+        place = int(wanted) if wanted in ("1", "2") else len(story.takes) + 1
+        if story.approved or place > 2 or place > len(story.takes) + 1:
+            raise Problem(409, "story_done")
+        return place
+
+    def add_take(self, event_id, story_id, token, data, wanted=None) -> dict:
+        event = self.load(event_id)
+        story = self._story(event, story_id, token or "")
+        place = self._place(story, wanted)
+        reply = lambda s: {"transcript": s.takes[place - 1].transcript, "question": s.question if place == 1 else ""}
+        if place <= len(story.takes) and self.media(event_id, story.takes[place - 1].media).read_bytes() == data:
+            return reply(story)                        # we already have it: do not pay to hear it twice
+        wav, length, words = self._listen(data, event.lang)
         with self.lock(event_id):                      # reload: transcribing took a while
             event = self.load(event_id)
             story = self._story(event, story_id, token or "")
-            if len(story.takes) >= 2 or story.approved:
-                raise Problem(409, "story_done")
-            take = Take(self._keep(event_id, wav, ".wav"), length, words)
-            story.takes.append(take)
-            if len(story.takes) == 1:
+            place = self._place(story, str(place))
+            old = [t.media for t in story.takes[place - 1:place]]
+            story.takes[place - 1:place] = [Take(self._keep(event_id, wav, ".wav"), length, words)]
+            if place == 1:
                 story.question = follow_up(event, story)
             self.save(event)
-        return {"transcript": take.transcript, "question": story.question if len(story.takes) == 1 else ""}
+        self._drop(event_id, *old)
+        return reply(story)
+
+    def try_take(self, event_id, consent, data) -> dict:
+        """Lets anybody talk to the example. It answers as it would at a party and writes nothing down."""
+        event = self.load(event_id)
+        if not event.read_only:
+            raise Problem(403, "not_example")
+        if consent != "1":
+            raise Problem(400, "consent")
+        _, length, words = self._listen(data, event.lang, TRY_SHARE)
+        story = Story("try", "", "", now(), takes=[Take("", length, words)], approved=True)
+        knot = next((k for k in find_knots(event, [*event.approved(), story]) if story.id in k.story_ids), None)
+        return {"transcript": story.takes[0].transcript, "question": follow_up(event, story),
+                "knot": {"topics": knot.topics, "guests": self._guests(event, knot)} if knot else None}
 
     def remove_story(self, event_id, story_id, token=None, key=None):
         with self.lock(event_id):
@@ -345,21 +389,24 @@ class Service:
         try:
             root = self.box.folder("Forget-Me-Knot")
             folder = self.box.folder(f"{folder_name(event.title)} ({event.id})", root)
-            files = 0
+            files, listed = 0, []
             for story in event.approved():
                 own = self.box.folder(f"{folder_name(story.guest)} ({story.id})", folder)
                 notes = f"{story.guest}\n{story.caption}\n\n" + "\n\n".join(t.transcript for t in story.takes)
                 self.box.put(own, "story.txt", notes.encode(), "text/plain; charset=utf-8")
-                files += 1
+                kept = ["story.txt"]
                 if story.photo:
                     self.box.put(own, "photo.jpg", self.media(event_id, story.photo).read_bytes(), "image/jpeg")
-                    files += 1
+                    kept.append("photo.jpg")
                 for i, take in enumerate(story.takes, 1):
                     self.box.put(own, f"voice-{i}.wav", self.media(event_id, take.media).read_bytes(), "audio/wav")
-                    files += 1
+                    kept.append(f"voice-{i}.wav")
+                listed.append({"story": story.id, "files": kept})
+                files += len(kept)
             if event.episode:
                 self.box.put(folder, "episode.wav", self.media(event_id, event.episode["media"]).read_bytes(),
                              "audio/wav")
+                listed.append({"story": "", "files": ["episode.wav"]})
                 files += 1
         except ConnectorError as error:
             print(f"box failed: {error}", flush=True)
@@ -367,7 +414,7 @@ class Service:
         done = [s.id for s in event.approved()]
         with self.lock(event_id):
             event = self.load(event_id)
-            event.archive = {"folder": folder, "files": files, "at": now(),
+            event.archive = {"folder": folder, "files": files, "at": now(), "list": listed,
                              "stories": sorted({*event.archive.get("stories", []), *done})}
             self.save(event)
         return event.archive
@@ -375,7 +422,10 @@ class Service:
     # -- album ------------------------------------------------------------
     def album(self, event_id) -> dict:
         event = self.load(event_id)
+        names = {"": "", **{s.id: s.guest for s in event.approved()}}      # a voice taken back is not named here
         return {**self.invitation(event_id), "episode": event.episode, "in_box": event.archive.get("files", 0),
+                "filed": [{"guest": names[f["story"]], "files": f["files"]} for f in event.archive.get("list", [])
+                          if f["story"] in names],
                 "knots": [{"story_ids": k.story_ids, "topics": k.topics} for k in find_knots(event)],
                 "stories": [{"id": s.id, "guest": s.guest, "caption": s.caption, "photo": s.photo,
                              "question": s.question,

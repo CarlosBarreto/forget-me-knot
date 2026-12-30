@@ -8,6 +8,7 @@ Otherwise the app runs with a test double and says so.
 import json
 import math
 import os
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -135,7 +136,15 @@ def connect():
     """(speech, box) for this Sprite. Fails loudly: silence would look like test mode."""
     if os.environ.get("FMK_CONNECTORS") != "sprites":
         return TestSpeech(), None
-    found = {c["provider"]: c["gateway_base_url"] for c in json.loads(call("GET", GATEWAY, timeout=20))["connections"]}
+    for wait in (2, 5, 0):                           # a Sprite can wake up before its network does
+        try:
+            reply = json.loads(call("GET", GATEWAY, timeout=20))
+            break
+        except ConnectorError:
+            if not wait:
+                raise
+            time.sleep(wait)
+    found = {c["provider"]: c["gateway_base_url"] for c in reply["connections"]}
     if "deepgram" not in found:
         raise ConnectorError("this Sprite has no access to a Deepgram connector")
     return Deepgram(found["deepgram"]), Box(found["box"]) if "box" in found else None

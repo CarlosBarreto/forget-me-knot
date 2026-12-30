@@ -21,11 +21,11 @@ GUESTS = [
      "People ask me when I knew we would be friends for life. It was that first night in Acapulco. "
      "Marta had packed three hats and no tent. So we slept under a fishing boat, "
      "and she made us sing until the rain stopped. It took four hours."),
-    ("Elena", "aura-2-andromeda-en", "sew", "The machine is still in her kitchen",
+    ("Elena", "aura-2-andromeda-en", "sew", "Marta's sewing machine, still in her kitchen",
      "My mother finished my graduation dress at six in the morning, on her old Singer. "
      "I found her asleep at the table with a needle in her hand. "
      "Then she washed her face, went to work, and still got to the ceremony before me."),
-    ("Tom", "aura-2-arcas-en", "cake", "Smoked chocolate",
+    ("Tom", "aura-2-arcas-en", "cake", "Marta's smoked chocolate cake",
      "My grandma baked a cake for my soccer team and the candles set the frosting on fire. "
      "Nobody moved. She blew it out, cut the first slice, and said it was smoked chocolate. "
      "We lost the game, but everybody still talks about the cake."),

@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import threading
 import unittest
@@ -9,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from forget_me_knot.audio import silence, write_wav
 from forget_me_knot.connectors import Box, ConnectorError, TestSpeech
 from forget_me_knot.covers import COVERS, USUAL
+from forget_me_knot.models import Story, Word
 from forget_me_knot.phrases import KINDS
 from forget_me_knot.server import STATIC, build
 from forget_me_knot.service import Limits, Service
@@ -144,6 +146,91 @@ class Web(unittest.TestCase):
         status, reply = self.ask("POST", f"{self.path}/stories/{story['id']}/takes", WAV,
                                  {"X-Story-Token": story["token"]})
         self.assertEqual((status, reply["error"]), (502, "speech_down"))
+
+    def test_a_failure_gives_the_minutes_back(self):
+        story = self.ask("POST", self.path + "/stories", {"guest": "A", "consent": True})[1]
+        where, mine = f"{self.path}/stories/{story['id']}/takes", {"X-Story-Token": story["token"]}
+        works = self.service.speech.transcribe
+
+        def broken(*_):
+            raise ConnectorError("down")
+        self.service.speech.transcribe = broken
+        self.assertEqual(self.ask("POST", where, WAV, mine)[0], 502)
+        self.assertEqual(self.service.limits.spent, 0)
+        self.service.speech.transcribe = works
+        self.assertEqual(self.ask("POST", where, WAV, mine)[0], 200)
+        self.assertAlmostEqual(self.service.limits.spent, 15)
+
+    def test_sending_a_take_again_does_not_duplicate_it(self):
+        story = self.ask("POST", self.path + "/stories", {"guest": "A", "consent": True})[1]
+        where, mine = f"{self.path}/stories/{story['id']}/takes", {"X-Story-Token": story["token"]}
+        send = lambda n, wav=WAV: self.ask("POST", where, wav, {**mine, "X-Take": n})
+        takes = lambda: self.service.load(self.made["id"]).stories[0].takes
+        first = send("1")
+        self.assertEqual((send("1"), len(takes())), (first, 1))              # the answer was lost on the way
+        self.assertAlmostEqual(self.service.limits.spent, 15)                # and it is not paid twice
+        self.assertEqual(send("1", write_wav(silence(20)))[0], 200)          # they recorded it again instead
+        self.assertEqual([round(t.duration) for t in takes()], [20])
+        self.assertEqual(send("2")[1]["question"], "")
+        self.assertEqual((send("2")[0], len(takes())), (200, 2))
+        self.assertEqual(self.ask("POST", where, WAV, mine), (409, {"error": "story_done"}))
+        kept = {p.name for p in self.service._dir(self.made["id"]).iterdir()}
+        self.assertEqual(kept, {"event.json", *(t.media for t in takes())})
+
+    def test_abandoned_stories_do_not_fill_the_event(self):
+        event = self.service.load(self.made["id"])
+        event.stories = [Story(f"s{i}", "t", "A", "") for i in range(60)]
+        self.service.save(event)
+        self.assertEqual(self.ask("POST", self.path + "/stories", {"guest": "A", "consent": True})[0], 200)
+
+    def example(self):
+        for guest in ("Sofía", "Diego"):
+            where, _, _ = self.tell(guest)
+            self.ask("POST", where + "/approve", {"approved": True}, self.key)
+        self.ask("POST", self.path + "/archive", {}, self.key)
+        event = self.service.load(self.made["id"])
+        event.read_only = True
+        self.service.save(event)
+
+    def test_trying_the_example_answers_and_keeps_nothing(self):
+        agree = {"X-Consent": "1"}
+        self.assertEqual(self.ask("POST", self.path + "/try", WAV, agree), (403, {"error": "not_example"}))
+        self.example()
+        folder = self.service._dir(self.made["id"])
+        before = {p.name: p.read_bytes() for p in folder.iterdir()}
+        self.assertEqual(self.ask("GET", self.path)[1]["hint"], {"word": "Mazunte", "guests": ["Sofía", "Diego"]})
+        self.assertEqual(self.ask("POST", self.path + "/try", WAV), (400, {"error": "consent"}))
+        status, reply = self.ask("POST", self.path + "/try", WAV, agree)
+        self.assertEqual(status, 200)
+        self.assertIn("Mazunte", reply["knot"]["topics"])
+        self.assertEqual(reply["knot"]["guests"], ["Sofía", "Diego"])
+        self.assertIn("Mazunte", reply["question"])
+        self.service.speech.transcribe = lambda *_: [Word("Bailamos.", 0, 1)]
+        self.assertIsNone(self.ask("POST", self.path + "/try", WAV, agree)[1]["knot"])
+        self.assertEqual(before, {p.name: p.read_bytes() for p in folder.iterdir()})
+
+    def test_trying_the_example_never_uses_up_the_day(self):
+        self.example()
+        self.service.limits.daily, self.service.limits.spent, self.service.limits.per_visitor = 60, 20, 99
+        self.assertEqual(self.ask("POST", self.path + "/try", WAV, {"X-Consent": "1"})[1], {"error": "daily_limit"})
+        self.service.limits.spend(30)                                        # a real party still has room
+
+    def test_album_lists_what_is_in_box(self):
+        self.example()
+        album = self.ask("GET", self.path + "/album")[1]
+        self.assertEqual(album["filed"], [{"guest": g, "files": ["story.txt", "photo.jpg", "voice-1.wav"]}
+                                          for g in ("Sofía", "Diego")])
+        self.assertEqual(sum(len(f["files"]) for f in album["filed"]), album["in_box"])
+        event = self.service.load(self.made["id"])
+        event.stories[0].approved = False
+        self.service.save(event)
+        self.assertEqual([f["guest"] for f in self.ask("GET", self.path + "/album")[1]["filed"]], ["Diego"])
+
+    def test_every_problem_has_words_in_both_languages(self):
+        code = "".join((STATIC.parent / f).read_text("utf-8") for f in ("service.py", "server.py"))
+        words = "".join(re.findall(r"errors: \{(.*?)\n  \},", (STATIC / "words.js").read_text("utf-8"), re.S))
+        for problem in set(re.findall(r'Problem\(\d+, "(\w+)"\)', code)) - {"no_length", "bad_json", "bad_field", "not_found", "no_media"}:
+            self.assertEqual(len(re.findall(rf"\b{problem}: \"", words)), 2, problem)
 
     def test_read_only_demo(self):
         event = self.service.load(self.made["id"])

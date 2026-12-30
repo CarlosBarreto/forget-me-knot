@@ -42,25 +42,81 @@ function toast(text) {
 }
 const fail = error => toast(w.errors[error.code] || w.errors.default);
 
-async function api(method, path, body, headers = {}) {
-  const raw = body instanceof Blob;
+const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000));
+async function api(method, path, body, headers = {}, limit = 20, again = method === "GET") {
+  const raw = body instanceof Blob, stop = new AbortController(), timer = setTimeout(() => stop.abort(), limit * 1000);
   let response, data;
   try {
-    response = await fetch(path, { method, headers, body: raw || body === undefined ? body : JSON.stringify(body) });
+    response = await fetch(path, { method, headers, signal: stop.signal, body: raw || body === undefined ? body : JSON.stringify(body) });
     data = await response.json();
-  } catch { throw { code: "default" }; }
+  } catch {
+    if (again) { await wait(1.5); return api(method, path, body, headers, limit, false); }   // reading twice is harmless
+    throw { code: stop.signal.aborted ? "slow" : response ? "default" : "offline" };
+  } finally { clearTimeout(timer); }
   if (!response.ok) throw { code: data.error };
   return data;
 }
-async function busy(button, text, work) {
+async function busy(button, text, work, limit = 130) {
   const before = [...button.childNodes];
   button.disabled = true; button.classList.add("busy"); button.replaceChildren(text);
-  try { return await work(); }
+  try { return await within(work(), limit); }
   catch (error) { fail(error); }
   finally { button.disabled = false; button.classList.remove("busy"); button.replaceChildren(...before); }
 }
 const field = (label, input) => el("label", { className: "field" }, el("span", {}, label), input);
-async function copy(text) { try { await navigator.clipboard.writeText(text); toast(w.copied); } catch { prompt("", text); } }
+async function copy(text) {
+  try { await within(navigator.clipboard.writeText(text), 2); return toast(w.copied); } catch {}
+  const box = el("textarea", { value: text, readOnly: true, className: "sr" });
+  document.body.append(box); box.select(); box.setSelectionRange(0, text.length);
+  const done = document.execCommand("copy"); box.remove();
+  if (done) toast(w.copied); else prompt("", text);
+}
+// Checked by hand: the browsers inside other apps stop the form and never say why.
+function check(rules) {
+  let first = null;
+  for (const [input, fine, text, near] of rules) {
+    const clean = () => { input.tip?.remove(); input.tip = null; input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); };
+    clean();
+    if (fine) continue;
+    const tip = input.tip = el("p", { className: "miss", id: `miss-${Math.random().toString(36).slice(2)}`, role: "alert" }, text);
+    if (near) near.append(tip); else input.closest("label").after(tip);
+    input.setAttribute("aria-invalid", "true"); input.setAttribute("aria-describedby", tip.id);
+    input.addEventListener("input", clean, { once: true });
+    first ||= input;
+  }
+  first?.focus({ preventScroll: true }); first?.scrollIntoView({ block: "center", behavior: CALM ? "auto" : "smooth" });
+  return !first;
+}
+// WhatsApp, Instagram and others open links in a browser of their own, where the microphone often does nothing.
+const AGENT = navigator.userAgent, ANDROID = /Android/i.test(AGENT);
+const INSIDE = /; wv\)|\bFB(AN|AV|_IAB)|Instagram|WhatsApp|LinkedInApp|Twitter|TikTok|Bytedance|musical_ly|Snapchat|\bLine\/|Pinterest|MicroMessenger|\bGSA\//i.test(AGENT) || (/iPhone|iPad|iPod/.test(AGENT) && !/Safari\//.test(AGENT));
+const elsewhere = () => INSIDE && el("section", { className: "elsewhere" }, el("p", {}, el("b", {}, w.insideTitle), " ", ANDROID ? w.insideAndroid : w.insideIphone),
+  el("div", { className: "row" }, ANDROID && !location.pathname.startsWith("/o/") && el("a", { className: "button", href: `intent://${location.host}${location.pathname}#Intent;scheme=https;end` }, w.openOut),
+    el("button", { type: "button", className: "quiet", onclick: () => copy(location.href) }, w.copyLink)));
+// What this phone needs to delete a story after the page was closed.
+const mine = {
+  list(id) { try { return JSON.parse(store.get(`fmk-mine-${id}`)) || []; } catch { return []; } },
+  add(id, story) { store.set(`fmk-mine-${id}`, JSON.stringify([...mine.list(id).filter(s => s.id !== story.id), story])); },
+  drop(id, story) { store.set(`fmk-mine-${id}`, JSON.stringify(mine.list(id).filter(s => s.id !== story.id))); },
+};
+function eraser(id, story, gone) {
+  const zone = el("div", { className: "row" });
+  const erase = async () => {
+    try {
+      const r = await api("DELETE", `/api/events/${id}/stories/${story.id}`, undefined, { "X-Story-Token": story.token });
+      mine.drop(id, story); zone.replaceChildren(el("span", {}, r.in_box ? w.removedBox : w.removed)); gone?.();
+    } catch (error) {
+      if (error.code !== "no_story") return fail(error);
+      mine.drop(id, story); zone.replaceChildren(el("span", {}, w.removed));
+    }
+  };
+  const ask = () => zone.replaceChildren(el("button", { type: "button", className: "quiet", onclick: () => {
+    const yes = el("button", { type: "button", className: "danger", onclick: () => busy(yes, "…", erase, 25) }, w.yes);
+    zone.replaceChildren(el("span", {}, w.sure), yes, el("button", { type: "button", className: "quiet", onclick: ask }, w.no));
+  } }, w.remove));
+  ask();
+  return zone;
+}
 
 const TOUCH = matchMedia("(pointer: coarse)").matches;
 // Phones have a menu with every app; on a computer a copied link is quicker.
@@ -80,14 +136,17 @@ function catalogue(chosen, pick) {
 function notice(event) {
   const url = `${location.origin}/n/${event.note}`, text = w.noteText(event.title), post = (base, fields) => `${base}?${new URLSearchParams(fields)}`;
   const picture = el("img", { alt: w.notePicture, width: 1080, height: 1920, hidden: true });
-  let card;                                          // drawn before the tap: Safari only opens its menu right after one
-  const insta = el("button", { type: "button", className: "quiet", disabled: true, onclick: async () => {
+  let card, drawing;                                 // drawn before the tap: Safari only opens its menu right after one
+  const draw = () => drawing ||= within(noteCard(event, w.noteCard), 12, "card").then(file => { card = file; picture.src = URL.createObjectURL(file); picture.hidden = false; }).finally(() => { drawing = null; });
+  const insta = el("button", { type: "button", className: "quiet", onclick: async () => {
+    if (!card) { await busy(insta, w.noteDrawing, draw, 14); if (!card) return; if (TOUCH) return toast(w.noteReady); }
     if (TOUCH && navigator.canShare?.({ files: [card] })) {
       try { return await navigator.share({ files: [card] }); } catch (error) { if (error.name === "AbortError") return; }
     }
+    if (INSIDE) return toast(w.noteHold);              // their browsers do not download
     el("a", { href: picture.src, download: card.name }).click(); toast(w.noteSaved);
   } }, LOGO.instagram(), "Instagram");
-  noteCard(event, w.noteCard).then(file => { card = file; picture.src = URL.createObjectURL(file); picture.hidden = false; insta.disabled = false; }).catch(error => { console.warn(error); insta.remove(); });
+  draw().catch(error => console.warn(error));
   const to = (name, logo, href) => el("a", { className: "button quiet", href, target: "_blank", rel: "noopener" }, logo(), name);
   return el("section", { className: "notice" }, el("div", {}, el("h2", {}, w.noteTitle), el("div", { className: "row" }, insta,
     to("Facebook", LOGO.facebook, post("https://www.facebook.com/sharer/sharer.php", { u: url })), to("X", LOGO.x, post("https://x.com/intent/post", { text, url }))),
@@ -197,9 +256,12 @@ function opening(data, { title, extra, note, cover }) {
   const view = (width, height) => width / height > 1.05 ? { span: 40, x: .14 - .08 * wide(width / height), y: .15 - .035 * wide(width / height) } : { span: Math.max(58, 27 * height / width), x: .01, y: .17 };
   const ready = weave(canvas, { cloth: BLUE, view, strands }).then(s => {
     scene = s;
-    const spots = { A: x => x > 700 ? [x * .2, 0] : [18, 0], B: x => [x * (x > 700 ? .90 : .80), 0], C: x => [x * .77, 0], D: x => [x * .935, 9999], E: x => [x * .3, 0] };
+    const spots = { A: x => x > 700 ? [x * .2, 0] : [18, 0], B: x => [x * (x > 700 ? .90 : .80), 0], C: x => [x * .77, 0], D: x => [x * .97, 0], E: x => [x * .3, 0] };
+    if (!s.gl || canvas.classList.contains("flat")) return labels.remove();       // no threads drawn: nothing to put the names on
     s.labels = tags.map(t => ({ node: t.node, strand: t.strand, at: spots[t.path] || spots.A }));
-    labels.classList.add("ready"); if (s.still && s.gl) s.draw(0);
+    const measure = () => { s.labels.taken = [document.querySelector(".brand"), pictures.querySelector(".cover")].filter(Boolean).map(n => { const r = n.getBoundingClientRect(), up = n.className === "cover" ? section.getBoundingClientRect().top : 0; return { left: r.left, right: r.right, top: r.top - up, bottom: r.bottom - up }; }); };
+    measure(); addEventListener("resize", measure); cleanups.push(() => removeEventListener("resize", measure));
+    labels.classList.add("ready"); if (s.still) s.draw(0);
   });
 
   const episode = data?.episode;
@@ -288,11 +350,11 @@ const words = story => el("blockquote", {}, story.takes.map(t => el("p", {}, t.t
 function landing(data) {
   clear();
   const start = el("a", { className: "button clear", href: "#new" }, w.navStart);
-  const top = opening(data, { title: w.headline, extra: start });
+  const top = opening(data, { title: w.headline, extra: start, note: data && [w.heroNote, " ", el("a", { href: `/g/${data.id}` }, w.tryLink)] });
   const under = drawn("0 0 300 22", [{ d: "M3 12C40 4 70 19 108 11s66-8 98 1 60 3 91-4", pathLength: 1 }], { class: "under", preserveAspectRatio: "none" });
   const lead = el("section", { className: "lead reveal" }, el("p", {}, whole(w.lead[0]), el("span", { className: "same" }, w.lead[1], under), w.lead[2]));
   show(top, lead, data?.knots[0] && work(data, top.palette),
-    el("section", { className: "honest" }, el("h2", {}, w.honest), el("div", {}, w.rules.map(r => el("p", {}, r)))), form());
+    el("section", { className: "honest" }, el("h2", {}, w.honest), el("div", {}, w.rules.map(r => el("p", {}, r)))), elsewhere(), form());
 }
 
 function work(data, color) {
@@ -331,27 +393,37 @@ function form() {
     const all = kind.value === "together"; about.hidden = all; who.required = !all; title.placeholder = all ? w.togetherHint : w.titleHint; title.dispatchEvent(new Event("input"));
     if (!picture) pictures.querySelector(`[value=${usual()}]`).checked = true;
   });
-  return el("section", { className: "begin", id: "new" }, el("h2", {}, w.startTitle), el("form", { onsubmit: event => {
+  const tips = el("div", { className: "tips" });
+  return el("section", { className: "begin", id: "new" }, el("h2", {}, w.startTitle), el("form", { noValidate: true, onsubmit: event => {
     event.preventDefault();
+    if (!check([[who, kind.value === "together" || who.value.trim(), w.miss.who, tips], [title, title.value.trim(), w.miss.title, tips]])) return;
     busy(go, w.create, async () => {
       const honorees = kind.value === "together" ? [] : who.value.split(/,|&|\s(?:y|e|and)\s/i).map(n => n.trim()).filter(Boolean);
       const made = await api("POST", "/api/events", { kind: kind.value, title: title.value, honorees, lang: speak.value, question: ask.value.trim(), cover: picture || usual() });
       location.href = `/o/${made.id}#${made.key}`;
     });
-  } }, el("p", { className: "sentence" }, f.a, " ", kind, about, f.end, " ", f.c, " ", title, f.end, " ", f.d, " ", speak, f.end, " ", f.e, " ", ask), el("p", { className: "ask-note" }, w.askNote), pictures, go));
+  } }, el("p", { className: "sentence" }, f.a, " ", kind, about, f.end, " ", f.c, " ", title, f.end, " ", f.d, " ", speak, f.end, " ", f.e, " ", ask), tips, el("p", { className: "ask-note" }, w.askNote), pictures, go));
 }
 
 // ---------------------------------------------------------------- guest
 function recorder(scene, stage, onReady) {
   const box = el("div", { className: "recorder" });
-  let machine, timer, url;
+  let machine, timer, url, asking = false;
   const file = el("input", { type: "file", accept: "audio/*", className: "sr", onchange: () => file.files[0] && ready(file.files[0]) });
   const idle = again => box.replaceChildren(el("button", { type: "button", className: again ? "clear" : "record", onclick: start }, again ? w.recordAgain : el("i", {}), !again && el("span", {}, w.record)),
     el("p", { className: "note" }, w.upTo, " · ", el("label", { className: "link" }, w.useFile, file)));
   async function start() {
-    hush(null); onReady(null); machine = new Recorder(); let level = 0;
+    if (asking) return;
+    asking = true; hush(null); onReady(null); machine = new Recorder(); let level = 0;
     const clock = el("span", { className: "clock" }, "0:00");
-    try { await machine.start(v => { level = v; }); } catch { return fail({ code: "mic" }); }
+    box.replaceChildren(el("p", { className: "note" }, w.askMic));
+    try { await machine.start(v => { level = v; }); }
+    catch (error) {
+      console.warn(error); idle(false); fail({ code: INSIDE ? "mic_inside" : "mic" });
+      if (INSIDE && !document.querySelector(".elsewhere")) app.append(elsewhere());
+      return;
+    } finally { asking = false; }
+    if (!box.isConnected) return machine.release();
     scene.speaking = 0; scene.level = () => Math.min(1, level * 1.5); scene.dye(AIR); stage.classList.add("air");
     let passed = 0;
     timer = setInterval(() => { passed += 1; clock.textContent = time(passed); if (passed >= 120) stop(); }, 1000);
@@ -359,10 +431,10 @@ function recorder(scene, stage, onReady) {
     box.querySelector("button").focus({ preventScroll: true });
   }
   const quiet = () => { clearInterval(timer); scene.speaking = -1; scene.level = () => 0; scene.dye(BLUE); stage.classList.remove("air"); };
-  async function stop() { quiet(); ready(await machine.stop()); }
+  async function stop() { quiet(); box.replaceChildren(el("p", { className: "note" }, w.preparing)); ready(await machine.stop()); }
   async function ready(blob) {
     try {
-      const { wav, seconds } = await toWav(blob);
+      const { wav, seconds } = await within(toWav(blob), 30, "audio");
       if (seconds < 1 || seconds > 124) { idle(false); return fail({ code: "bad_length" }); }
       URL.revokeObjectURL(url); url = URL.createObjectURL(wav);
       idle(true); box.prepend(player(url, seconds, w.hearMine)); onReady(wav);
@@ -393,34 +465,35 @@ async function guest(id) {
   const face = () => el("img", { className: "face", src: coverOf(event.cover), alt: "" });
   const first = stage(event, color, event.question, face());
   first.classList.add("short");
-  if (event.read_only) {
-    show(first, el("section", { className: "sheet" }, el("p", { className: "lead-in" }, w.readonly), el("a", { className: "button", href: `/a/${id}` }, w.openAlbum)));
-    return first.weave();
-  }
+  if (event.read_only) return tryout();
   let photo = null;
   const name = el("input", { required: true, maxLength: 40, autocomplete: "given-name", value: store.get("fmk-name") || "" });
   const preview = el("img", { alt: "", hidden: true }), pick = el("span", {}, w.photo);
   const picker = el("input", { type: "file", accept: "image/*", className: "sr", onchange: async () => {
     if (!picker.files[0]) return;
-    try { photo = await toJpeg(picker.files[0]); preview.src = URL.createObjectURL(photo); preview.hidden = false; pick.textContent = w.photoChange; caption.hidden = false; }
+    try { photo = await within(toJpeg(picker.files[0]), 20, "photo"); preview.src = URL.createObjectURL(photo); preview.hidden = false; pick.textContent = w.photoChange; caption.hidden = false; }
     catch { fail({ code: "photo" }); }
   } });
   const captionInput = el("input", { maxLength: 120 }), caption = field(w.caption, captionInput);
   caption.hidden = true;
   const yes = el("input", { type: "checkbox", required: true });
-  const form = el("form", { className: "sheet", onsubmit: e => { e.preventDefault(); store.set("fmk-name", name.value); tell(); } },
+  const left = mine.list(id);
+  const form = el("form", { className: "sheet", noValidate: true, onsubmit: e => {
+    e.preventDefault();
+    if (check([[name, name.value.trim(), w.miss.name], [yes, yes.checked, w.miss.consent]])) { store.set("fmk-name", name.value); tell(); }
+  } },
     event.threads.length > 0 && el("div", { className: "threads" }, event.threads.map((t, i) => el("p", { vars: { "--c": YARN[i] } }, w.loose(t.word, t.guest)))),
     field(w.name, name), el("label", { className: "pick" }, preview, pick, picker), caption,
     el("label", { className: "check" }, yes, el("span", {}, w.consent(names(event.honorees)), " ", event.box ? w.consentBox : w.consentMore)),
     el("button", { type: "submit" }, w.goRecord));
-  show(first, form); first.weave();
+  show(first, elsewhere(), form, left.length > 0 && el("section", { className: "sheet left" }, el("p", { className: "lead-in" }, w.already), left.map(s => el("div", {}, el("p", {}, s.guest), eraser(id, s))))); first.weave();
 
   let story = null;
   const headers = () => ({ "X-Story-Token": story.token }), base = () => `/api/events/${id}/stories/${story.id}`;
 
   function record(question, label, work, after) {
     clear(); let wav = null; const s = stage(event, color, question);
-    const send = el("button", { type: "button", className: "white", hidden: true, onclick: () => busy(send, w.sending, () => work(wav)) }, label);
+    const send = el("button", { type: "button", className: "white", hidden: true, onclick: () => busy(send, w.sending, () => work(wav), 210) }, label);
     s.querySelector(".controls").append(recorder(s.proxy, s, v => { wav = v; send.hidden = !v; }), send, ...(after || []));
     show(s); scrollTo(0, 0); app.focus({ preventScroll: true }); s.weave();
     return s;
@@ -428,28 +501,50 @@ async function guest(id) {
   function tell() {
     record(event.question, w.send, async wav => {
       if (!story) story = await api("POST", `/api/events/${id}/stories`, { guest: name.value, caption: captionInput.value, consent: yes.checked });
-      if (photo) { await api("PUT", base() + "/photo", photo, headers()); photo = null; }
-      more(await api("POST", base() + "/takes", wav, headers()));
+      if (photo) { await api("PUT", base() + "/photo", photo, headers(), 60); photo = null; }
+      const reply = await api("POST", base() + "/takes", wav, { ...headers(), "X-Take": "1" }, 120);
+      mine.add(id, { id: story.id, token: story.token, guest: name.value.trim() }); more(reply);
     });
   }
   function more(reply) {
-    const s = record(reply.question, w.answer, async wav => { await api("POST", base() + "/takes", wav, headers()); done(); },
+    const s = record(reply.question, w.answer, async wav => { await api("POST", base() + "/takes", wav, { ...headers(), "X-Take": "2" }, 120); done(); },
       [el("button", { type: "button", className: "clear", onclick: done }, w.skip)]);
     s.after(el("section", { className: "heard" }, el("h2", {}, w.heard), el("blockquote", {}, reply.transcript)));
   }
   function done() {
-    const zone = el("div", { className: "row" });
-    const ask = () => zone.replaceChildren(el("button", { type: "button", className: "quiet", onclick: () => zone.replaceChildren(el("span", {}, w.sure),
-      el("button", { type: "button", className: "danger", onclick: async () => {
-        try { const r = await api("DELETE", base(), undefined, headers()); zone.replaceChildren(el("span", {}, r.in_box ? w.removedBox : w.removed)); note.remove(); }
-        catch (error) { fail(error); }
-      } }, w.yes), el("button", { type: "button", className: "quiet", onclick: ask }, w.no)) }, w.remove));
-    ask(); clear();
-    const note = notice(event), s = stage(event, color, w.thanks, face()); s.classList.add("short");
+    clear();
+    const note = notice(event), zone = eraser(id, story, () => note.remove()), s = stage(event, color, w.thanks, face()); s.classList.add("short");
     show(s, note, el("section", { className: "sheet" }, el("p", { className: "lead-in" }, w.thanksMore),
       el("div", { className: "row" }, el("a", { className: "button", href: `/a/${id}` }, w.openAlbum), sendAlbum(event, "quiet"), el("button", { type: "button", className: "quiet", onclick: () => guest(id).catch(fail) }, w.another)), zone));
     scrollTo(0, 0); app.focus({ preventScroll: true });
+    knotted(s);
+  }
+  function knotted(s) {
     s.weave([{ path: "A", color: YARN[(event.voices) % YARN.length] }, { path: "B", color }], (width, height) => ({ span: Math.max(40, 30 * height / width), x: 0, y: width > 760 ? .16 : .02 }), true);
+  }
+
+  // The example takes no stories, but it answers: a real transcript, a real question and a real knot, and nothing is kept.
+  function tryout() {
+    const yes = el("input", { type: "checkbox", required: true }), back = el("a", { className: "button quiet", href: `/a/${id}` }, w.openAlbum);
+    const send = wav => api("POST", `/api/events/${id}/try`, wav, { "X-Consent": "1" }, 120);
+    show(first, elsewhere(), el("form", { className: "sheet", noValidate: true, onsubmit: e => {
+      e.preventDefault(); if (!check([[yes, yes.checked, w.miss.consent]])) return;
+      record(event.question, w.trySend, async wav => { const reply = await send(wav); question(reply); });
+    } }, el("p", { className: "lead-in" }, w.tryLead(names(event.honorees))), event.hint && el("p", {}, w.tryHint(event.hint.word, names(event.hint.guests))),
+      el("label", { className: "check" }, yes, el("span", {}, w.tryConsent)), el("div", { className: "row" }, el("button", { type: "submit" }, w.goRecord), back)));
+    first.weave();
+    const question = reply => {
+      const s = record(reply.question, w.answer, async wav => result([reply, await send(wav)]), [el("button", { type: "button", className: "clear", onclick: () => result([reply]) }, w.skip)]);
+      s.after(el("section", { className: "heard" }, el("h2", {}, w.heard), el("blockquote", {}, reply.transcript)));
+    };
+    const result = said => {
+      const knot = said.find(r => r.knot)?.knot; clear();
+      const s = stage(event, color, knot ? w.tryKnot(knot.topics[0], names(knot.guests)) : w.tryLoose, face()); s.classList.add("short");
+      show(s, el("section", { className: "sheet" }, el("p", { className: "lead-in" }, knot ? w.tryWhy(knot.topics.join(", ")) : w.tryLooseMore), said.map(r => el("blockquote", { className: "mine" }, r.transcript)), el("p", {}, w.tryNext),
+        el("div", { className: "row" }, el("a", { className: "button", href: "/#new" }, w.navStart), back, el("button", { type: "button", className: "quiet", onclick: () => guest(id).catch(fail) }, w.tryAgain))));
+      scrollTo(0, 0); app.focus({ preventScroll: true });
+      if (knot) knotted(s); else s.weave();
+    };
   }
 }
 
@@ -460,22 +555,23 @@ async function desk(id) {
   setLang(data.lang, false); document.title = data.title;
   clear();
   const again = () => desk(id).catch(fail), link = `${location.origin}/g/${id}`;
-  const act = (path, body) => api("POST", `/api/events/${id}${path}`, body, key), ready = data.stories.some(s => s.approved);
+  const act = (path, body, limit) => api("POST", `/api/events/${id}${path}`, body, key, limit), ready = data.stories.some(s => s.approved);
   const cards = data.stories.map((s, i) => {
     const swap = el("button", { type: "button", className: s.approved ? "quiet" : "", disabled: data.read_only, onclick: () => busy(swap, "…", async () => { await act(`/stories/${s.id}/approve`, { approved: !s.approved }); await again(); }) }, s.approved ? w.unapprove : w.approve);
     return el("article", { className: "story", vars: { "--c": YARN[i % YARN.length] } }, s.photo ? el("img", { src: media(id, s.photo), alt: s.caption }) : el("div", { className: "swatch" }),
       el("div", {}, el("header", {}, el("h3", {}, s.guest), el("p", { className: s.approved ? "state yes" : "state" }, s.approved ? w.included : w.waiting)),
         s.takes.map((t, n) => [n > 0 && el("p", { className: "note" }, s.question), el("blockquote", {}, t.transcript), player(media(id, t.media), t.duration, w.listenTo(s.guest))]), swap));
   });
-  const cut = el("button", { type: "button", disabled: !ready || data.read_only, onclick: () => busy(cut, w.cutting, async () => { await act("/episode", {}); await again(); }) }, data.episode.media ? w.recut : w.cut);
-  const box = el("button", { type: "button", className: "quiet", disabled: !ready || data.read_only, onclick: () => busy(box, w.boxing, async () => { await act("/archive", {}); await again(); }) }, w.box);
+  const cut = el("button", { type: "button", disabled: !ready || data.read_only, onclick: () => busy(cut, w.cutting, async () => { await act("/episode", {}, 120); await again(); }, 170) }, data.episode.media ? w.recut : w.cut);
+  const box = el("button", { type: "button", className: "quiet", disabled: !ready || data.read_only, onclick: () => busy(box, w.boxing, async () => { await act("/archive", {}, 300); await again(); }, 350) }, w.box);
   const shelf = catalogue(data.cover, async cover => { try { await act("/cover", { cover }); await again(); } catch (error) { fail(error); } }); shelf.hidden = true;
   const change = el("button", { type: "button", className: "text", "aria-expanded": "false", onclick: () => { shelf.hidden = !shelf.hidden; change.setAttribute("aria-expanded", String(!shelf.hidden)); } }, w.coverChange);
-  show(el("section", { className: "desk-head" }, el("figure", {}, el("img", { src: coverOf(data.cover), alt: `${w.coverName}: ${w.covers[data.cover]}` }), !data.read_only && change), el("h1", {}, data.title), el("p", {}, w.saveLink, " ", el("button", { type: "button", className: "text", onclick: () => copy(location.href) }, w.copyKey)), !data.read_only && shelf),
+  show(el("section", { className: "desk-head" }, el("figure", {}, el("img", { src: coverOf(data.cover), alt: `${w.coverName}: ${w.covers[data.cover]}` }), !data.read_only && change), el("h1", {}, data.title), el("p", {}, w.saveLink, " ", el("button", { type: "button", className: "text", onclick: () => copy(location.href) }, w.copyKey)), !data.read_only && shelf), elsewhere(),
     el("div", { className: "desk" },
       el("section", { className: "invite" }, el("h2", {}, w.invite), el("a", { href: `/g/${id}`, className: "qr" }, el("img", { src: `/qr/${id}.svg`, alt: link })), el("p", { className: "note" }, w.inviteMore), el("button", { type: "button", onclick: () => copy(link) }, w.copy)),
       el("section", { className: "list" }, el("h2", {}, w.stories), cards.length ? cards : el("p", { className: "empty" }, w.none), el("button", { type: "button", className: "quiet", onclick: again }, w.refresh)),
       el("section", { className: "episode" }, el("h2", {}, w.episode), data.episode.media ? player(media(id, data.episode.media), data.episode.duration, w.play) : !ready && el("p", { className: "note" }, w.needOne), cut,
+        data.episode.media && el("a", { className: "button quiet", href: media(id, data.episode.media), download: `${data.title}.wav` }, w.download),
         el("a", { className: "button quiet", href: `/a/${id}` }, w.openAlbum), sendAlbum(data, "quiet"), el("p", { className: "note" }, w.albumNote), data.box && box, data.box && el("p", { className: "note" }, data.archive.files ? w.boxed(data.archive.files) + ". " : "", w.boxNote))));
 }
 
@@ -487,15 +583,19 @@ async function album(id) {
   const byId = Object.fromEntries(data.stories.map(s => [s.id, s])), tied = new Set(data.knots.flatMap(k => k.story_ids));
   const alone = data.stories.filter(s => !tied.has(s.id)), tell = el("a", { className: "button clear", href: `/g/${id}` }, data.stories.length ? w.begin : w.notYet);
   const note = data.read_only ? w.example : data.episode.media ? null : data.stories.length ? w.noEpisode : w.emptyAlbum;
-  const top = opening(data, { title: data.title, note, cover: data.cover, extra: [!data.read_only && tell, sendAlbum(data, "clear")] }), color = top.palette;
+  const top = opening(data, { title: data.title, note, cover: data.cover, extra: [data.read_only ? el("a", { className: "button clear", href: `/g/${id}` }, w.tryShort) : tell, sendAlbum(data, "clear")] }), color = top.palette;
   const card = s => el("div", { className: "telling" }, el("h3", {}, s.guest), s.caption && el("p", { className: "grey" }, s.caption), words(s), voice(id, s, color[s.id]));
   show(top,
     data.knots.map((k, i) => { const list = k.story_ids.map(s => byId[s]); return el("section", { className: "moment" }, el("h2", {}, k.topics[0]), el("p", { className: "sub" }, w.remember(names(list.map(s => s.guest)), list.length)),
       i === 0 && tieing(data, k, color), i > 0 && el("div", { className: "pair" }, list.slice(0, 2).map(s => picture(data, s, color))), el("div", { className: "pair" }, list.slice(0, 2).map(card)), list.slice(2).map(s => el("div", { className: "pair" }, picture(data, s, color), card(s)))); }),
     alone.length > 0 && el("section", { className: "alone" }, tied.size > 0 && el("h2", {}, w.alone), el("div", {}, alone.map(s => el("figure", {}, picture(data, s, color), card(s))))),
-    data.episode.media && reasons(data, byId, color, top),
+    data.episode.media && reasons(data, byId, color, top), data.filed.length > 0 && filed(data),
     !data.read_only && el("section", { className: "closing" }, el("h2", {}, data.question), el("div", { className: "row" }, el("a", { className: "button", href: `/g/${id}` }, w.begin), sendAlbum(data, "quiet"))),
     data.read_only && form());
+}
+function filed(data) {
+  return el("section", { className: "why filed" }, el("div", {}, el("h2", {}, w.filed), el("p", {}, w.filedMore(data.in_box))),
+    el("ol", {}, data.filed.map(f => el("li", { className: "out" }, el("b", {}, f.guest || w.episode), el("span", {}, f.files.join(", "))))));
 }
 function reasons(data, byId, color, top) {
   const why = s => s.reason.startsWith("knot:") ? w.why.knot(s.reason.slice(5)) : w.why[s.reason] || w.why.solo;
@@ -535,7 +635,7 @@ function setLang(value, keep = true) {
   document.getElementById("testing").textContent = w.testing;
   document.querySelector(".skip").textContent = w.skipLink;
   const inside = location.pathname !== "/";              // inside an event its own language rules
-  document.getElementById("nav").replaceChildren(...[!inside && health.demo && el("a", { href: `/a/${health.demo}` }, w.navExample), !inside && el("a", { href: CODE }, w.navCode),
+  document.getElementById("nav").replaceChildren(...[!inside && health.demo && el("a", { href: `/a/${health.demo}` }, el("span", { className: "long" }, w.navExample[0]), el("span", { className: "brief" }, w.navExample[1])), !inside && el("a", { href: CODE }, w.navCode),
     !inside && el("button", { type: "button", id: "lang", onclick: () => { setLang(lang === "es" ? "en" : "es"); landing(demo); } }, w.other)].filter(Boolean));
   document.getElementById("foot").replaceChildren(...(/^\/(g|o)\//.test(location.pathname) ? [] : [el("p", {}, w.foot), el("a", { href: CODE }, "GitHub")]));
 }

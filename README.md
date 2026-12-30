@@ -7,14 +7,28 @@ Guests scan a code, pick a photo and tell the story behind it. The agent:
 1. **Asks one question back**, using something the guest just said.
 2. **Ties knots.** When two guests remember the same moment, it joins their stories.
 3. **Follows loose threads.** If only one guest mentioned a place, it asks the next guest about it.
-4. **Cuts a three-minute episode** with everyone's real voice, and files the album.
+4. **Cuts an episode of up to three minutes** with the guests' own voices, and files the album.
 
-**Try it:** https://forget-me-knot-b2fci.sprites.app
+**Try it:** https://forget-me-knot-b2fci.sprites.app · **[Watch the video](https://www.linkedin.com/feed/update/urn:li:activity:7544166231105490944/)** (53 seconds)
 
-![Two threads tied in a square knot over blue cloth](forget_me_knot/static/share.jpg)
+![A guest records a story, the agent asks one thing back, and two stories about Acapulco are tied together](demo/flow.gif)
+
+The example is an invented family with synthetic voices. You can talk to it: open the example, choose **Try it
+yourself** and say "Acapulco". You get a real transcript, a real question and a real knot, and nothing is saved.
+
+## Why it is an agent
+
+Nobody operates it during the party. It listens to each guest, decides what to ask next from what that guest just
+said, and remembers what earlier guests left unfinished so it can ask the next one. When the organizer has included
+the stories, it decides which ones are the same moment, who speaks first and which sentences are worth the time, and
+then it acts: it voices the host, cuts the audio and files the album in Box. Its decisions are rules on purpose. A
+language model could make them sound smarter, and it could also make up a memory.
+
+## The rest
 
 Organizers pick a cover from a catalogue of twelve embroideries and can send the album as a link. Guests can post on
-Instagram, Facebook or X that they left a message.
+Instagram, Facebook or X that they left a message. If a link opens inside WhatsApp or another app, where the
+microphone often fails, the page says so and helps open it in the phone's own browser.
 
 No guest needs an app or an account. Built for Fly.io Hack-mas 2026.
 
@@ -29,7 +43,7 @@ phrases. No guest's voice is cloned.
 | Connector | What for |
 |---|---|
 | **Deepgram** | Writes down each story with word timings, which is where the cuts are made, and voices the host |
-| **Box** | Keeps the album: photos, recordings, transcripts and the episode |
+| **Box** | Keeps the album: photos, recordings, transcripts and the episode. The example album lists what was filed |
 
 The app holds no keys. The Sprites gateway adds them on the way out.
 
@@ -37,7 +51,8 @@ The app holds no keys. The Sprites gateway adds them on the way out.
 
 - Nobody can record without agreeing first.
 - The organizer reviews every story before it appears in the album.
-- Guests can delete their story. That also deletes any episode that used it.
+- Guests can delete their story, also later from the same phone. That also deletes any episode that used it.
+- Nothing expires on its own: an event stays on the Sprite until somebody deletes it.
 - Only included stories go to Box. The connector cannot delete files, so copies there are removed by hand.
 - A guest's public post carries the event's name and cover. Its link does not lead to the album or to any voice.
 - Anybody who has the album's link can open it, so the organizer decides who gets it.
@@ -58,7 +73,7 @@ Without the variables below it starts in test mode, and the page says so.
 | `FMK_BOX_FOR_ALL` | `1` lets every organizer save to your Box. Off by default: on a public page anybody can be one |
 | `FMK_PUBLIC_URL` | Public address, used in the QR code |
 | `FMK_DATA` | Where events are stored (`data`) |
-| `FMK_DAILY_MINUTES` | Most minutes transcribed per day (`120`) |
+| `FMK_DAILY_MINUTES` | Most minutes transcribed per day (`120`). Trying the example can use up to half |
 | `FMK_DEMO_EVENT` | Example event linked from the front page |
 
 Example event: `python -m demo.seed`. Its people are invented, its voices are synthetic and its

@@ -281,6 +281,9 @@ const Thread = (() => {
           const sx = ((m[0] * a + m[4] * b + m[8] * c + m[12]) / d * .5 + .5) * w, sy = (.5 - (m[1] * a + m[5] * b + m[9] * c + m[13]) / d * .5) * h;
           const miss = Math.hypot(sx - want[0], (sy - want[1]) * .35); if (miss < best) { best = miss; x = sx; y = sy; }
         }
+        x = Math.max(8, Math.min(x, w - node.offsetWidth - 12));
+        const top = y + node.offsetTop, right = x + node.offsetWidth, taken = (this.labels.taken || []).some(r => x < r.right + 8 && right > r.left - 8 && top < r.bottom + 4 && top + 24 > r.top - 4);
+        node.style.visibility = top < 6 || top + 34 > h || taken ? "hidden" : "";
         node.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       });
     }

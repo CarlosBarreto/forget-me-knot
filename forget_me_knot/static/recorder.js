@@ -1,6 +1,13 @@
 // Every browser records in its own format; the server only wants 24 kHz mono WAV.
 const RATE = 24000;
 
+// Browsers inside other apps can leave a promise hanging for ever. Nothing here waits without a limit.
+function within(work, seconds, code = "slow") {
+  let timer;
+  const late = new Promise((_, no) => { timer = setTimeout(() => no({ code }), seconds * 1000); });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 async function toWav(blob) {
   const context = new (window.AudioContext || window.webkitAudioContext)();
   let decoded;
@@ -39,7 +46,9 @@ async function toJpeg(file) {
 
 class Recorder {
   async start(onLevel) {
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    const asked = navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    try { this.stream = await within(asked, 30, "mic"); }
+    catch (error) { asked.then(s => s.getTracks().forEach(t => t.stop()), () => {}); throw error; }   // a late yes must not leave it open
     this.context = new (window.AudioContext || window.webkitAudioContext)();
     const meter = this.context.createAnalyser();
     meter.fftSize = 512;
@@ -58,8 +67,13 @@ class Recorder {
   }
   stop() {
     return new Promise(done => {
-      this.media.onstop = () => { this.release(); done(new Blob(this.chunks, { type: this.media.mimeType })); };
-      this.media.stop();
+      let timer;
+      const end = () => {
+        if (!timer) return;
+        clearTimeout(timer); timer = 0; this.release(); done(new Blob(this.chunks, { type: this.media.mimeType }));
+      };
+      timer = setTimeout(end, 4000); this.media.onstop = end;
+      try { this.media.stop(); } catch { end(); }       // it already stopped by itself: a phone call, for instance
     });
   }
   release() {
