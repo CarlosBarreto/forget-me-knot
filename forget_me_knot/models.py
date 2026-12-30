@@ -49,6 +49,7 @@ class Event:
     read_only: bool = False
     box_allowed: bool = False
     question: str = ""        # the organizer's own; empty means the one for this kind of event
+    cover: str = ""           # from the catalogue; empty means the usual one for this kind of event
     stories: list = field(default_factory=list)
     episode: dict = field(default_factory=dict)
     archive: dict = field(default_factory=dict)

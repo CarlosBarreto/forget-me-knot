@@ -1,6 +1,7 @@
 """Turns the flat drawings of scenes.html into embroidery: threads, padding and light.
 
-python demo/stitch.py flat.png out.jpg        (needs numpy, scipy and pillow)
+python demo/stitch.py flat.png out.jpg            (needs numpy, scipy and pillow)
+python demo/stitch.py flat.png cover-x.jpg cover  (1200 px, plus cover-x-s.jpg for the catalogue)
 """
 
 import sys
@@ -11,7 +12,8 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter, map_coordinat
 
 RNG = np.random.default_rng(7)
 # flat colour: (thread colour, stitch angle, thread width, stitch length, padding). Angle None = bare cloth.
-CLOTH = {"000001": "5f8fb8", "000002": "1c2a63", "000003": "b9a2e6", "000004": "ff9fc0", "000005": "3b2350"}
+CLOTH = {"000001": "5f8fb8", "000002": "1c2a63", "000003": "b9a2e6", "000004": "ff9fc0", "000005": "3b2350",
+         "000006": "a9e0cb", "000007": "ffcb4d", "000008": "f0593a", "000009": "f3e4c8", "000010": "1c6f61", "000011": "7d1c33"}
 YARN = {
     "2060a0": ("1f5fae", 4, 7, 90, 3), "2060a1": ("1f5fae", 80, 7, 60, 6), "2060a2": ("1f4f9e", 86, 6, 60, 5),
     "3080c0": ("2f86c9", -5, 7, 90, 3), "a0d8f0": ("a9dcf2", 6, 7, 80, 4), "f0d0a0": ("f3d3a2", 3, 8, 110, 2),
@@ -31,6 +33,7 @@ YARN = {
     "203060": ("22336b", 90, 7, 90, 3), "ff9060": ("ff9465", 90, 7, 90, 3),
     "4080f0": ("3f7cf0", 78, 7, 120, 6), "2060d0": ("2359c9", 86, 7, 120, 7),
     "208070": ("1f8571", 0, 8, 110, 2), "30a088": ("35a78f", 90, 8, 110, 2),
+    "208071": ("1f8571", 64, 7, 120, 12), "30a089": ("35a78f", 116, 7, 110, 12), "905021": ("8d5128", 90, 7, 60, 7),
     "603020": ("643423", 90, 8, 80, 8), "ff7020": ("ff6d1d", 96, 7, 110, 12), "ffd040": ("ffd447", 84, 7, 90, 8),
 }
 
@@ -44,7 +47,7 @@ def noise(shape, size):
     return n / n.std()
 
 
-def main(source, target):
+def main(source, target, cover=False):
     flat = np.array(Image.open(source).convert("RGB").resize((3200, 2400), Image.NEAREST))
     code = (flat[..., 0].astype(int) << 16) | (flat[..., 1].astype(int) << 8) | flat[..., 2]
     h, w = code.shape
@@ -110,9 +113,11 @@ def main(source, target):
     out = colour * (0.44 + 0.90 * diffuse)[..., None] * (1 - 0.55 * drop)[..., None] + gloss[..., None]
     fall = 1.07 - 0.17 * ((xx / w) * 0.6 + (yy / h) * 0.7)
     out = np.clip(out * fall[..., None], 0, 1)
-    Image.fromarray((out * 255).astype(np.uint8)).resize((1600, 1200), Image.LANCZOS).save(target, quality=86, optimize=True,
-                                                                                          progressive=True)
+    image = Image.fromarray((out * 255).astype(np.uint8))
+    sizes = [(1200, 78, target), (400, 74, target.replace(".jpg", "-s.jpg"))] if cover else [(1600, 86, target)]
+    for size, quality, name in sizes:
+        image.resize((size, size * 3 // 4), Image.LANCZOS).save(name, quality=quality, optimize=True, progressive=True)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], sys.argv[3:] == ["cover"])

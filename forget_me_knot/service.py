@@ -14,6 +14,7 @@ from pathlib import Path
 
 from .audio import cut, level, read_wav, seconds, silence, write_wav
 from .connectors import ConnectorError
+from .covers import COVERS, cover_of
 from .editor import cut_episode
 from .knots import find_knots, follow_up, loose_threads
 from .models import Event, Story, Take
@@ -36,6 +37,11 @@ def now() -> str:
 
 def digest(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
+
+
+def note_id(event_id: str) -> str:
+    """Names the event in a public post. It cannot be turned back into the link that opens the album."""
+    return digest(f"note|{event_id}")[:20]
 
 
 def clean(value, limit, required=True) -> str:
@@ -131,10 +137,13 @@ class Service:
         people = data.get("honorees") if kind != "together" else []      # an event about everybody
         if not isinstance(people, list) or not (kind == "together" or 1 <= len(people) <= 6):
             raise Problem(400, "missing_field")
+        cover = data.get("cover") or ""
+        if cover and cover not in COVERS:
+            raise Problem(400, "bad_field")
         key = secrets.token_urlsafe(18)
         event = Event(secrets.token_urlsafe(8), digest(key), kind, clean(data.get("title"), 80),
                       [clean(p, 40) for p in people], lang, now(),
-                      question=clean(data.get("question") or "", 120, required=False))
+                      question=clean(data.get("question") or "", 120, required=False), cover=cover)
         self._dir(event.id).mkdir()
         self.save(event)
         return {"id": event.id, "key": key}
@@ -156,7 +165,14 @@ class Service:
         event = self.load(event_id)
         return {"id": event.id, "kind": event.kind, "title": event.title, "honorees": event.honorees,
                 "lang": event.lang, "question": opening_question(event), "threads": loose_threads(event),
-                "voices": len(event.approved()), "box": self.can_archive(event), "read_only": event.read_only, "max_seconds": 120}
+                "voices": len(event.approved()), "box": self.can_archive(event), "cover": cover_of(event),
+                "note": note_id(event.id), "read_only": event.read_only, "max_seconds": 120}
+
+    def note(self, note) -> dict:
+        """What a stranger sees when a guest posts that they left a story: no voices, no names, no way in."""
+        found = next((d.name for d in (self.root / "events").iterdir() if note_id(d.name) == note), None)
+        event = self.load(found)
+        return {"title": event.title, "lang": event.lang, "cover": cover_of(event)}
 
     def start_story(self, event_id, data) -> dict:
         if data.get("consent") is not True:
@@ -248,6 +264,15 @@ class Service:
                              "approved": s.approved, "question": s.question,
                              "takes": [{"media": t.media, "transcript": t.transcript, "duration": t.duration}
                                        for t in s.takes]} for s in event.stories if s.takes]}
+
+    def set_cover(self, event_id, key, cover) -> dict:
+        if cover not in COVERS:
+            raise Problem(400, "bad_field")
+        with self.lock(event_id):
+            event = self.owner(event_id, key)
+            event.cover = cover
+            self.save(event)
+        return {"ok": True}
 
     def approve(self, event_id, key, story_id, approved) -> dict:
         with self.lock(event_id):

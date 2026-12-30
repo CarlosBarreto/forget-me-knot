@@ -1,7 +1,7 @@
 const WORDS = {
   en: {
     skipLink: "Skip to content", navExample: "Example", navStart: "Start an event", navCode: "Code",
-    headline: "The podcast your guests make about you", play: "Play the episode", pause: "Pause", seek: "Position in the episode",
+    headline: "The podcast your guests make about you", play: "Play the episode", pause: "Pause", seek: "Position", hearMine: "Listen to my recording",
     lead: ["Everyone at the party has one story about you. Forget-Me-Knot collects them in their own voices, and when two guests remember ", "the same moment", ", it ties them together."],
     scan: ["Scan", "No app and no account. The code on the table opens a question."],
     speak: ["Tell", "Two minutes, in their own words. Then the agent asks one thing back."],
@@ -18,14 +18,12 @@ const WORDS = {
     foot: "Built for Fly.io Hack-mas 2026. It lives on a Sprite and works with Deepgram and Box.",
     remember: (names, n) => `${names} ${n === 2 ? "both " : ""}remember this.`, alone: "Stories of their own", noEpisode: "The episode is not cut yet.", emptyAlbum: "The first stories are on their way.",
     how: "Why each voice is here", host: "Host", listenTo: g => `Listen to ${g}`, begin: "Tell your story", onAir: "Recording", notYet: "Send the first story",
-
+    coverTitle: "Pick the picture that says it best", coverChange: "Change the picture", coverName: "Picture of the event", covers: { rings: "Rings", birthday: "Cake", toast: "Toast", cap: "Graduation cap", suitcase: "Suitcase", balloons: "Balloons", pinata: "Piñata", broom: "Hot punch", tree: "Christmas tree", candles: "Candlelight", mic: "Microphone", baby: "Baby clothes" },
+    sendAlbum: "Send the album", albumText: t => `${t}, told by the people who were there.`, albumNote: "Anyone with the link can see the photos and hear the voices.",
+    noteTitle: "Tell people you left a message", noteText: t => `I left my message for “${t}”.`, noteCard: "I left my message for", noteMore: "The post shows the name and the picture of the event. It does not lead to the album or to your story.",
+    noteSaved: "Picture saved. Now upload it to Instagram.", notePicture: "The picture for your post", noteSeen: "Somebody who was there already left a message, in their own voice. The album is only for the people they share it with.", noteYours: "Make one for your event",
     other: "Español", testing: "Test mode: voices are not really transcribed and the host only hums.",
-    
-    
-    
     kinds: { wedding: "Wedding", birthday: "Birthday", anniversary: "Anniversary", graduation: "Graduation", farewell: "Farewell", other: "Something else" },
-    
-    
     voices: n => n === 1 ? "1 story so far" : `${n} stories so far`,
     loose: (w, g) => `${g} mentioned “${w}”. Were you there too?`,
     name: "Your name", photo: "Add a photo", photoChange: "Change photo", caption: "What is in the photo? (optional)",
@@ -42,8 +40,6 @@ const WORDS = {
     approve: "Include", unapprove: "Take out", included: "Included", waiting: "Waiting for you",
     episode: "Episode", cut: "Cut the episode", recut: "Cut it again", cutting: "Tying knots and cutting…", needOne: "Include at least one story to cut the episode.",
     openAlbum: "Open the album", box: "Save to Box", boxing: "Saving to Box…", boxed: n => `${n} files saved to Box`, boxNote: "Only the stories you included are saved. To delete them later, do it in Box.",
-    
-    
     why: { solo: "A story of their own", knot: t => `Tied by: ${t}` },
     out: { no_room: "did not fit in three minutes", no_words: "nothing could be heard", not_approved: "was not included by the organizer" },
     errors: { default: "Something went wrong. Try again.", mic: "I can't use the microphone. Allow it in your browser, or use an audio file.", photo: "I can't open that photo. Try another one.",
@@ -54,7 +50,7 @@ const WORDS = {
   },
   es: {
     skipLink: "Ir al contenido", navExample: "Ejemplo", navStart: "Crear un evento", navCode: "Código",
-    headline: "El podcast que tus invitados hacen de ti", play: "Escuchar el episodio", pause: "Pausar", seek: "Posición en el episodio",
+    headline: "El podcast que tus invitados hacen de ti", play: "Escuchar el episodio", pause: "Pausar", seek: "Posición", hearMine: "Escuchar mi grabación",
     lead: ["Todos en la fiesta tienen una historia sobre ti. Forget-Me-Knot las junta en su propia voz y, cuando dos invitados recuerdan ", "el mismo momento", ", las anuda."],
     scan: ["Escanea", "Sin app y sin cuenta. El código de la mesa abre una pregunta."],
     speak: ["Cuenta", "Dos minutos, con sus palabras. Después el agente pregunta una sola cosa."],
@@ -71,14 +67,12 @@ const WORDS = {
     foot: "Hecho para Fly.io Hack-mas 2026. Vive en un Sprite y trabaja con Deepgram y Box.",
     remember: (names, n) => `${names} ${n === 2 ? "se acuerdan de lo mismo." : "recuerdan esto."}`, alone: "Historias propias", noEpisode: "El episodio todavía no está armado.", emptyAlbum: "Las primeras historias vienen en camino.",
     how: "Por qué está cada voz", host: "Conductor", listenTo: g => `Escuchar a ${g}`, begin: "Cuenta tu historia", onAir: "Grabando", notYet: "Manda la primera historia",
-
+    coverTitle: "Elige la imagen que mejor lo represente", coverChange: "Cambiar la imagen", coverName: "Imagen del evento", covers: { rings: "Anillos", birthday: "Pastel", toast: "Brindis", cap: "Birrete", suitcase: "Maleta", balloons: "Globos", pinata: "Piñata", broom: "Ponche", tree: "Árbol de Navidad", candles: "Velas", mic: "Micrófono", baby: "Ropa de bebé" },
+    sendAlbum: "Enviar el álbum", albumText: t => `${t}, en la voz de quienes estuvieron ahí.`, albumNote: "Quien tenga la liga puede ver las fotos y escuchar las voces.",
+    noteTitle: "Cuenta que ya mandaste tu mensaje", noteText: t => `Ya mandé mi mensaje para «${t}».`, noteCard: "Ya mandé mi mensaje para", noteMore: "La publicación lleva el nombre y la imagen del evento. No lleva al álbum ni a tu historia.",
+    noteSaved: "Imagen guardada. Ahora súbela a Instagram.", notePicture: "La imagen para tu publicación", noteSeen: "Alguien que estuvo ahí ya dejó su mensaje, en su propia voz. El álbum es sólo para quienes reciban la liga.", noteYours: "Haz uno para tu evento",
     other: "English", testing: "Modo de prueba: no se transcribe de verdad y el conductor sólo tararea.",
-    
-    
-    
     kinds: { wedding: "Boda", birthday: "Cumpleaños", anniversary: "Aniversario", graduation: "Graduación", farewell: "Despedida", other: "Otra cosa" },
-    
-    
     voices: n => n === 1 ? "1 historia hasta ahora" : `${n} historias hasta ahora`,
     loose: (w, g) => `${g} mencionó «${w}». ¿Tú también estuviste ahí?`,
     name: "Tu nombre", photo: "Agregar una foto", photoChange: "Cambiar la foto", caption: "¿Qué se ve en la foto? (opcional)",
@@ -95,8 +89,6 @@ const WORDS = {
     approve: "Incluir", unapprove: "Quitar", included: "Incluida", waiting: "Por revisar",
     episode: "Episodio", cut: "Armar el episodio", recut: "Armarlo de nuevo", cutting: "Atando nudos y cortando…", needOne: "Incluye al menos una historia para armar el episodio.",
     openAlbum: "Abrir el álbum", box: "Guardar en Box", boxing: "Guardando en Box…", boxed: n => `${n} archivos guardados en Box`, boxNote: "Sólo se guardan las historias que incluiste. Para borrarlas después, hazlo en Box.",
-    
-    
     why: { solo: "Una historia propia", knot: t => `Unidas por: ${t}` },
     out: { no_room: "no cupo en los tres minutos", no_words: "no se escuchó nada", not_approved: "no se incluyó al organizar" },
     errors: { default: "Algo falló. Inténtalo de nuevo.", mic: "No puedo usar el micrófono. Permítelo en tu navegador o usa un archivo de audio.", photo: "No puedo abrir esa foto. Prueba con otra.",

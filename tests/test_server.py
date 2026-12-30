@@ -8,7 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 from forget_me_knot.audio import silence, write_wav
 from forget_me_knot.connectors import Box, ConnectorError, TestSpeech
-from forget_me_knot.server import build
+from forget_me_knot.covers import COVERS, USUAL
+from forget_me_knot.phrases import KINDS
+from forget_me_knot.server import STATIC, build
 from forget_me_knot.service import Limits, Service
 
 WAV, JPG = write_wav(silence(15)), b"\xff\xd8\xff" + b"0" * 50
@@ -169,6 +171,41 @@ class Web(unittest.TestCase):
         made = self.ask("POST", "/api/events", {"kind": "together", "title": "La posada", "lang": "es"})[1]
         self.assertEqual(self.ask("GET", f"/api/events/{made['id']}")[1]["question"], "¿Qué fue lo que más te gustó?")
         self.assertEqual(self.ask("POST", "/api/events", {**EVENT, "honorees": []})[0], 400)
+
+    def test_cover_comes_from_the_catalogue(self):
+        look = lambda: self.ask("GET", self.path)[1]["cover"]
+        self.assertEqual(look(), "birthday")                 # nobody chose: the usual one
+        self.assertEqual(self.ask("POST", self.path + "/cover", {"cover": "tree"})[0], 403)
+        self.assertEqual(self.ask("POST", self.path + "/cover", {"cover": "../x"}, self.key)[0], 400)
+        self.assertEqual(self.ask("POST", self.path + "/cover", {"cover": "tree"}, self.key)[0], 200)
+        self.assertEqual(look(), "tree")
+        self.assertEqual(self.ask("POST", "/api/events", {**EVENT, "cover": "x"})[0], 400)
+        made = self.ask("POST", "/api/events", {**EVENT, "cover": "mic"})[1]
+        self.assertEqual(self.ask("GET", f"/api/events/{made['id']}")[1]["cover"], "mic")
+        self.assertEqual(set(USUAL), set(KINDS))
+        for name in COVERS:
+            for file in (f"cover-{name}.jpg", f"cover-{name}-s.jpg"):
+                self.assertTrue((STATIC / file).is_file(), file)
+
+    def test_a_public_note_does_not_open_the_album(self):
+        self.tell("Sofía")
+        note = self.ask("GET", self.path)[1]["note"]
+        status, seen = self.ask("GET", f"/api/notes/{note}")
+        self.assertEqual((status, seen), (200, {"title": EVENT["title"], "lang": "es", "cover": "birthday"}))
+        page = self.ask("GET", f"/n/{note}", raw=True)[1].decode()
+        self.assertIn(EVENT["title"], page)
+        self.assertNotIn(self.made["id"], page)
+        self.assertEqual(self.ask("GET", f"/api/events/{note}/album")[0], 404)
+        self.assertEqual(self.ask("GET", "/api/notes/" + "0" * 20)[0], 404)
+
+    def test_links_have_a_preview(self):
+        made = self.ask("POST", "/api/events", {**EVENT, "title": '"><script>%BASE%', "cover": "toast"})[1]
+        page = self.ask("GET", f"/a/{made['id']}", raw=True)[1].decode()
+        self.assertIn('content="&quot;&gt;&lt;script&gt;%BASE%"', page)
+        self.assertIn(f"{self.base}/static/cover-toast.jpg", page)
+        self.assertIn("¿Qué historia de Marta", self.ask("GET", f"/g/{made['id']}", raw=True)[1].decode())
+        for path in ("/", f"/o/{made['id']}", "/a/nobody-here"):      # the organizer's link says nothing
+            self.assertIn("/static/share.jpg", self.ask("GET", path, raw=True)[1].decode(), path)
 
     def test_page_is_versioned_and_escaped(self):
         page = self.ask("GET", "/", raw=True)[1].decode()

@@ -24,6 +24,8 @@ PHRASES = {
         "follow_faces": "¿Y qué cara pusieron {who}?",
         "follow_all": "¿Y qué cara pusieron los demás?",
         "and": "y", "and_i": "e",
+        "card_album": "El álbum, en la voz de quienes estuvieron ahí.",
+        "card_note": "Alguien ya dejó su mensaje, en su propia voz.",
     },
     "en": {
         "ask": {
@@ -46,6 +48,8 @@ PHRASES = {
         "follow_faces": "And what was the look on {who}'s faces?",
         "follow_all": "And what was the look on everyone's faces?",
         "and": "and", "and_i": "and",
+        "card_album": "The album, told by the people who were there.",
+        "card_note": "Somebody already left a message, in their own voice.",
     },
 }
 

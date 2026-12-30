@@ -13,6 +13,9 @@ Guests scan a code, pick a photo and tell the story behind it. The agent:
 
 ![Two threads tied in a square knot over blue cloth](forget_me_knot/static/share.jpg)
 
+Organizers pick a cover from a catalogue of twelve embroideries and can send the album as a link. Guests can post on
+Instagram, Facebook or X that they left a message.
+
 No guest needs an app or an account. Built for Fly.io Hack-mas 2026.
 
 ## It cannot invent a memory
@@ -35,6 +38,8 @@ The app holds no keys. The Sprites gateway adds them on the way out.
 - The organizer reviews every story before it appears in the album.
 - Guests can delete their story. That also deletes any episode that used it.
 - Only included stories go to Box. The connector cannot delete files, so copies there are removed by hand.
+- A guest's public post carries the event's name and cover. Its link does not lead to the album or to any voice.
+- Anybody who has the album's link can open it, so the organizer decides who gets it.
 - Photos are redrawn in the browser, which drops their location data.
 
 ## Run it
@@ -56,7 +61,7 @@ Without the variables below it starts in test mode, and the page says so.
 | `FMK_DEMO_EVENT` | Example event linked from the front page |
 
 Example event: `python -m demo.seed`. Its people are invented, its voices are synthetic and its
-pictures are drawings that `demo/stitch.py` turns into embroidery.
+pictures are drawings that `demo/stitch.py` turns into embroidery. The covers are made the same way.
 
 Tests: `python -m unittest discover -s tests`
 

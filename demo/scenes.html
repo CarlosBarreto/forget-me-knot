@@ -9,6 +9,18 @@ const flags=c=>`<path d="M0 14q800 36 1600 0v12q-800 36-1600 0z" fill="#fffff0"/
 const brush=`<path d="M-60 60h120l12 44H-72z" fill="#f04021"/><path d="M-72 104H72l56 190q-128 40-256 0z" fill="#ffc020"/><path d="M-84 146H84l8 26H-92z" fill="#c08051"/>`;
 const broom=n=>`<path d="M-17 ${60-n}h34V60h-34z" fill="#c08050"/>${brush}`;
 const mug=(x,a,b)=>`<path d="M${x+110} 790q120-10 110 90-10 90-130 80l6-40q74 4 78-44 2-50-64-46z" fill="#c08051"/><path d="M${x-120} 740h240q30 150-40 270h-160q-70-120-40-270z" fill="#905020"/><path d="M${x-128} 800h256q4 40-2 70h-252q-6-30-2-70z" fill="${a}"/><circle cx="${x-60}" cy="835" r="20" fill="${b}"/><circle cx="${x}" cy="835" r="20" fill="${b}"/><circle cx="${x+60}" cy="835" r="20" fill="${b}"/><ellipse cx="${x}" cy="740" rx="122" ry="26" fill="#901810"/><path d="M${x-30} 690q-40-50 0-100t0-100h14q36 50-2 100t2 100zM${x+30} 690q-40-50 0-100t0-80h14q36 40-2 80t2 100z" fill="#f0f0f0"/>`;
+const pt=(x,y,r,a)=>`${(x+r*Math.cos(a*Math.PI/180)).toFixed(1)} ${(y+r*Math.sin(a*Math.PI/180)).toFixed(1)}`;
+const sector=(x,y,r,q,a,b)=>`M${pt(x,y,r,a)}A${r} ${r} 0 0 1 ${pt(x,y,r,b)}L${pt(x,y,q,b)}A${q} ${q} 0 0 0 ${pt(x,y,q,a)}z`;
+const ring=(x,y,c)=>`<path d="${sector(x,y,252,188,0,180)}${sector(x,y,252,188,180,360)}" fill="${c}"/>`;
+const flower=(x,y,s,a,b)=>[0,1,2,3,4].map(i=>`<circle cx="${x+50*s*Math.sin(i*1.2566)}" cy="${y-50*s*Math.cos(i*1.2566)}" r="${41*s}" fill="${a}"/>`).join('')+`<circle cx="${x}" cy="${y}" r="${26*s}" fill="${b}"/>`;
+const leaf=(x,y,s,a)=>`<path transform="translate(${x} ${y}) rotate(${a}) scale(${s})" d="M0 0q50-62 150-8-90 70-150 8z" fill="#30a089"/>`;
+const star5=(x,y,r,c)=>`<path d="M${Array.from({length:10},(_,i)=>pt(x,y,i%2?r*.45:r,i*36-90)).join('L')}z" fill="${c}"/>`;
+const drip=(x,y,w,n,c)=>`<path d="M${x-10} ${y}q0-26 26-26h${w-32}q26 0 26 26${Array.from({length:n},(_,i)=>{const s=(w+20)/n,d=i%2?70:46;return `v24q0 ${d} ${-s/2} ${d}t${-s/2} ${-d}v-24`}).join('')}z" fill="${c}"/>`;
+const glass=(x,y,a)=>`<g transform="translate(${x} ${y}) rotate(${a}) scale(1.25)"><path d="M-9 30h18v230h-18z" fill="#f0f0f1"/><ellipse cy="266" rx="92" ry="20" fill="#f0f0f0"/><path d="M-82-270H82q16 300-82 316-98-16-82-316z" fill="#d0f0f0"/><path d="M-70-160q70 18 140 0 0 180-70 192-70-12-70-192z" fill="#ffc020"/>${[[-26,-90],[18,-50],[-8,-20],[32,-112],[-38,-40]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="9" fill="#fffff0"/>`).join('')}</g>`;
+const cloud=(x,y,s)=>`<path transform="translate(${x} ${y}) scale(${s})" d="M-150 50q-50 0-50-46t58-46q10-62 76-62 44 0 64 34 24-20 56-12 38 10 38 46 62-4 62 44 0 42-52 42z" fill="#fff8f0"/>`;
+const sock=(x,y,a,b)=>`<path d="M${x} ${y+60}h90v190q70 20 70 80t-60 50H${x+30}q-30 0-30-40z" fill="${a}"/><path d="M${x-6} ${y}h102v64H${x-6}z" fill="${b}"/>`;
+const gift=(x,y,w,h,a,b)=>`<path d="M${x} ${y}h${w}v${h}h-${w}z" fill="${a}"/><path d="M${x+w/2-15} ${y}h30v${h}h-30z" fill="${b}"/><path d="M${x+w/2} ${y}q-90-80-70-14 10 30 70 14 60 16 70-14 20-66-70 14z" fill="${b}"/>`;
+// The first four illustrate the example event. The rest are the catalogue of covers.
 const S={
 car:`<rect width="1600" height="1200" fill="#000001"/>
 <path d="M0 520q100-46 200 0t200 0 200 0 200 0 200 0 200 0 200 0 200 0v220H0z" fill="#2060a0"/><path d="M0 610q100-46 200 0t200 0 200 0 200 0 200 0 200 0 200 0 200 0v200H0z" fill="#3080c0"/><path d="M0 700q100-46 200 0t200 0 200 0 200 0 200 0 200 0 200 0 200 0v200H0z" fill="#a0d8f0"/>
@@ -52,5 +64,50 @@ ${[[200,470,'#4080f0','#2060a2'],[1380,420,'#ffc020','#f04021'],[1330,760,'#ff80
 candles:`<rect width="1600" height="1200" fill="#000005"/><path d="M560 60h480v420H560z" fill="#101011"/><path d="M584 84h204v372H584zM812 84h204v372H812z" fill="#203060"/>${[[640,150],[720,300],[870,220],[950,130],[900,390],[640,400]].map(([x,y])=>`<path d="M${x-4} ${y-18}h8v36h-8zM${x-18} ${y-4}h36v8h-36z" fill="#fffff0"/>`).join('')}
 <path d="M0 860h1600v340H0z" fill="#905020"/><path d="M0 860h1600v36H0z" fill="#c08050"/>
 ${[[250,540],[800,600],[1350,540]].map(([x,y])=>`<ellipse cx="${x}" cy="970" rx="120" ry="28" fill="#c0c0c0"/><path d="M${x-44} ${y}h88v420h-88z" fill="#f0f0f1"/><path d="M${x-44} ${y}h88v70q-20 60-34 0-14-30-26 10-14 40-28-20z" fill="#fff8f0"/><path d="M${x} ${y-250}q100 146 64 210-22 40-64 40t-64-40q-36-64 64-210z" fill="#ff7020"/><path d="M${x} ${y-150}q52 80 32 118-12 24-32 24t-32-24q-20-38 32-118z" fill="#ffd040"/>`).join('')}
-${mug(525,'#ffc021','#4080f0')}${mug(1075,'#ff80b0','#30a088')}`};
+${mug(525,'#ffc021','#4080f0')}${mug(1075,'#ff80b0','#30a088')}`,
+rings:`<rect width="1600" height="1200" fill="#000006"/>${ring(640,640,'#ffc020')}${ring(980,640,'#f0f0f0')}<path d="${sector(640,640,252,188,8,78)}" fill="#ffc020"/>
+<path d="M640 250l74 62-74 104-74-104z" fill="#d0f0f0"/><path d="M566 312h148l-74 104z" fill="#d0f0f1"/>
+${[[250,980,40],[470,1090,-10],[1130,1090,190],[1360,970,130],[1290,250,150],[1450,360,60]].map(([x,y,a])=>leaf(x,y,1.25,a)).join('')}
+${[[210,900,1.35,'#4080f0','#ffc021'],[400,1010,1.1,'#ff80b0','#ffc021'],[1390,890,1.35,'#4080f0','#ffc021'],[1190,1020,1.1,'#ff80b0','#ffc021'],[1370,220,1.1,'#4080f0','#ffc021'],[230,250,.9,'#ff80b0','#ffc021'],[800,1050,1.2,'#f0f0f1','#ffc021']].map(a=>flower(...a)).join('')}`,
+birthday:`<rect width="1600" height="1200" fill="#000004"/>${flags('#000004')}
+<ellipse cx="800" cy="1060" rx="560" ry="62" fill="#4080f0"/>
+<path d="M380 830h840v210q-420 70-840 0z" fill="#fff8f0"/><path d="M500 640h600v200H500z" fill="#a0d8f0"/><path d="M610 480h380v170H610z" fill="#fff8f0"/>
+${drip(380,830,840,7,'#f04020')}${drip(500,640,600,5,'#fff8f0')}${drip(610,480,380,4,'#ffc020')}
+${[470,634,800,966,1130].map((x,i)=>`<circle cx="${x}" cy="970" r="28" fill="${['#ffc021','#4080f0','#ff80b0','#4080f0','#ffc021'][i]}"/>`).join('')}
+${[660,730,800,870,940].map((x,i)=>`<path d="M${x-13} 372h26v110h-26z" fill="${['#4080f0','#f04021','#30a089','#f04021','#4080f0'][i]}"/><path d="M${x} 236q44 70 28 106-10 26-28 26t-28-26q-16-36 28-106z" fill="#ff7020"/><path d="M${x} 290q22 38 13 58-5 12-13 12t-13-12q-9-20 13-58z" fill="#ffd040"/>`).join('')}`,
+toast:`<rect width="1600" height="1200" fill="#000010"/>${glass(596,650,17)}${glass(1004,650,-17)}
+${[-62,-31,0,31,62].map(a=>`<path transform="translate(800 330) rotate(${a})" d="M-9-250h18l-4 150h-10z" fill="#fff0b0"/>`).join('')}
+${[[250,300,30,'#ff80b0'],[380,180,60,'#f04021'],[1330,260,110,'#ffc021'],[1220,140,20,'#4080f0'],[180,560,80,'#ffc021'],[1430,540,40,'#ff80b0'],[260,860,150,'#4080f0'],[1360,880,10,'#f04021'],[800,1010,45,'#ffc021'],[720,860,100,'#ff80b0'],[880,900,20,'#f0f0f1'],[140,1040,60,'#f0f0f1'],[1470,1060,120,'#ffc021']].map(([x,y,a,c],i)=>i%2?`<circle cx="${x}" cy="${y}" r="21" fill="${c}"/>`:`<path transform="translate(${x} ${y}) rotate(${a})" d="M-38-11h76v22h-76z" fill="${c}"/>`).join('')}`,
+cap:`<rect width="1600" height="1200" fill="#000008"/>
+<path d="M500 560h600v230q-300 150-600 0z" fill="#101012"/><path d="M800 250L1400 500 800 750 200 500z" fill="#101010"/><path d="M200 500L800 750 1400 500v26L800 776 200 526z" fill="#c0c0c0"/>
+<path d="M800 488L1236 560v230h-18V576L798 512z" fill="#ffc021"/><ellipse cx="800" cy="500" rx="40" ry="22" fill="#ffc020"/><circle cx="1227" cy="800" r="30" fill="#ffc021"/><path d="M1203 822h48l22 170h-92z" fill="#ffc020"/>
+<g transform="rotate(-9 700 1000)"><path d="M420 940h560v120H420z" fill="#fff8f0"/><ellipse cx="420" cy="1000" rx="26" ry="60" fill="#c0c0c1"/><ellipse cx="980" cy="1000" rx="26" ry="60" fill="#fff0b0"/><path d="M672 936h56v128h-56z" fill="#4080f0"/><path d="M700 1040l-54 110 40-12 14 34 14-34 40 12z" fill="#2060d0"/></g>
+${[[220,230],[430,140],[1190,150],[1420,270],[150,790],[1450,760],[330,860],[1360,1040]].map(([x,y])=>star5(x,y,42,'#fffff0')).join('')}`,
+suitcase:`<rect width="1600" height="1200" fill="#000009"/><path d="M0 1010h1600v190H0z" fill="#30a089"/>
+<path d="M640 470v-90q0-50 50-50h220q50 0 50 50v90h-50v-70q0-20-20-20H710q-20 0-20 20v70z" fill="#101010"/>
+<path d="M380 460h840q50 0 50 50v500q0 50-50 50H380q-50 0-50-50V510q0-50 50-50z" fill="#4080f0"/><path d="M470 460h70v600h-70zM1060 460h70v600h-70z" fill="#905021"/><path d="M462 700h86v64h-86zM1052 700h86v64h-86z" fill="#ffc021"/>
+<circle cx="700" cy="650" r="86" fill="#ffc020"/><path d="M620 680q80-60 160 0v52H620z" fill="#f04021"/><path transform="translate(910 850) scale(1.15)" d="M0 82Q-110 6-84-52-54-100 0-46 54-100 84-52 110 6 0 82z" fill="#ff80b0"/><g transform="rotate(-12 690 890)"><path d="M590 830h200v110H590z" fill="#fff8f0"/><path d="M612 862h110v16H612zM612 896h76v16h-76z" fill="#f04021"/></g><path d="M850 560h150v96H850z" fill="#fff8f0"/><path d="M850 592h150v32H850z" fill="#f04020"/>
+${Array.from({length:9},(_,i)=>{const t=i/8,x=120+t*960,y=330-Math.sin(t*3.1)*150-t*20;return `<path transform="translate(${x} ${y}) rotate(${-Math.cos(t*3.1)*24})" d="M-30-6h60v12h-60z" fill="#f04022"/>`}).join('')}
+<g transform="translate(1290 250) rotate(-8)"><path d="M-140 20L170-90 40 110-10 50z" fill="#4080f0"/><path d="M-140 20L170-90-10 50z" fill="#a0d8f0"/><path d="M-10 50L170-90 6 118z" fill="#2060d0"/></g>`,
+balloons:`<rect width="1600" height="1200" fill="#000001"/>${cloud(250,300,1)}${cloud(1330,210,.85)}${cloud(1380,820,1.1)}${cloud(200,900,.9)}
+${[[470,430],[1130,430],[640,300],[960,300],[800,470]].map(([x,y])=>`<path d="M${x-4} ${y+150}Q${(x+800)/2} ${y+520} 796 1000l9 4Q${(x+800)/2+30} ${y+500} ${x+5} ${y+150}z" fill="#f0f0f1"/>`).join('')}
+${[[470,430,'#ffc020'],[1130,430,'#30a089'],[640,300,'#f04020'],[960,300,'#4080f0'],[800,470,'#ff80b0']].map(([x,y,c])=>`<path d="M${x-24} ${y+190}L${x} ${y+150} ${x+24} ${y+190}z" fill="${c}"/><path d="M${x} ${y-180}c100 0 150 78 150 160 0 92-82 186-150 186s-150-94-150-186c0-82 50-160 150-160z" fill="${c}"/><path d="M${x-96} ${y-40}q4-70 56-94l12 22q-38 22-42 76z" fill="#fffff0"/>`).join('')}
+<path d="M800 1000q-120-80-150 0t150 0q120-80 150 0t-150 0z" fill="#f04021"/><path d="M792 1000l-70 130 54-14 24-70 24 70 54 14-70-130z" fill="#f04022"/><circle cx="800" cy="1000" r="30" fill="#ffc021"/>`,
+mic:`<rect width="1600" height="1200" fill="#000007"/><path d="M0 1050h1600v150H0z" fill="#905020"/>
+${[1,2,3].map(i=>`<path d="${sector(800,470,250+i*95,214+i*95,-38,38)}" fill="${['','#f04021','#4080f0','#30a089'][i]}"/><path d="${sector(800,470,250+i*95,214+i*95,142,218)}" fill="${['','#f04021','#4080f0','#30a089'][i]}"/>`).join('')}
+<path d="M776 700h48v330h-48z" fill="#c0c0c2"/><path d="M560 1070q0-70 240-70t240 70z" fill="#101010"/>
+<path d="M590 520q0 230 210 230t210-230h-46q0 184-164 184T636 520z" fill="#101013"/><path d="M640 330q0-160 160-160t160 160v180q0 160-160 160T640 510z" fill="#c0c0c1"/>
+<path d="M640 400h320v44H640z" fill="#101011"/>${[232,282,332].map(y=>`<path d="M${y<250?690:660} ${y}H${y<250?910:940}v18H${y<250?690:660}z" fill="#101011"/>`).join('')}${[500,550].map(y=>`<path d="M660 ${y}H940v18H660z" fill="#101011"/>`).join('')}<path d="M776 400h48v44h-48z" fill="#f04020"/>`,
+baby:`<rect width="1600" height="1200" fill="#000003"/><path d="M0 190q800 110 1600 0v14q-800 110-1600 0z" fill="#f0f0f1"/>
+<path d="M560 300q90 30 130 20 20 90 110 90t110-90q40 10 130-20l170 190-120 110-60-50v210q0 110-130 150l-20 70H720l-20-70q-130-40-130-150V550l-60 50-120-110z" fill="#fff8f0"/>
+<path d="M690 320q20 90 110 90t110-90l30-4q-10 126-140 126T660 316z" fill="#4080f0"/><path transform="translate(800 640) scale(1.25)" d="M0 82Q-110 6-84-52-54-100 0-46 54-100 84-52 110 6 0 82z" fill="#f04020"/><path d="M720 980h160v20H720z" fill="#4080f0"/><circle cx="760" cy="960" r="12" fill="#ffc021"/><circle cx="840" cy="960" r="12" fill="#ffc021"/>
+${sock(250,270,'#ffc020','#f04021')}${sock(1270,270,'#30a089','#fff8f0')}
+${[[250,210],[340,218],[610,236],[990,236],[1270,214],[1360,206]].map(([x,y])=>`<path d="M${x-13} ${y}h26v96h-26z" fill="#c08051"/>`).join('')}
+${[[170,860],[400,1010],[1230,960],[1440,820],[120,480],[1500,480],[800,90]].map(([x,y],i)=>star5(x,y,i%2?34:48,'#fffff0')).join('')}`,
+tree:`<rect width="1600" height="1200" fill="#000011"/>${Array.from({length:34},(_,i)=>[(i*347+60)%1560+20,(i*211+50)%820]).filter(([x,y])=>Math.abs(x-800)>150+y*.52).map(([x,y])=>`<circle cx="${x}" cy="${y}" r="13" fill="#fffff0"/>`).join('')}
+<path d="M0 990q800-90 1600 0v210H0z" fill="#f0f0f0"/><path d="M740 900h120v150H740z" fill="#905021"/>
+<path d="M800 560L1180 930q-380 70-760 0z" fill="#208071"/><path d="M800 370L1090 700q-290 60-580 0z" fill="#30a089"/><path d="M800 190L1000 480q-200 50-400 0z" fill="#208071"/>
+<path d="M618 455q190 50 366 6l16 19q-200 52-400 0zM526 682q270 60 548 0l16 18q-290 62-580 0zM440 908q360 66 720 0l20 22q-380 72-760 0z" fill="#ffc021"/>
+${[[740,400,'#f04020'],[870,430,'#ff80b0'],[640,620,'#4080f0'],[800,590,'#ffc020'],[950,630,'#f04020'],[560,850,'#ff80b0'],[720,810,'#f04020'],[890,840,'#4080f0'],[1050,850,'#ffc020']].map(([x,y,c])=>`<circle cx="${x}" cy="${y}" r="34" fill="${c}"/>`).join('')}${star5(800,170,92,'#ffc020')}
+${gift(330,960,200,170,'#4080f0','#ffc021')}${gift(1240,940,230,190,'#ff80b0','#f04021')}${gift(1080,1040,150,110,'#ffc020','#4080f0')}`};
 document.getElementById('s').innerHTML=S[location.hash.slice(1)];</script>

@@ -3,6 +3,7 @@
 import argparse
 import gzip
 import hashlib
+import html
 import io
 import json
 import os
@@ -14,6 +15,8 @@ from urllib.parse import quote, urlparse
 import segno
 
 from .connectors import connect
+from .covers import COVERS, USUAL
+from .phrases import PHRASES
 from .service import Limits, Problem, Service
 
 STATIC = Path(__file__).parent / "static"
@@ -32,8 +35,10 @@ class Handler(BaseHTTPRequestHandler):
 
     ROUTES = [
         ("GET", r"/api/health", lambda h: {"speech": h.service.speech.name, "box": bool(h.service.box),
-                                           "demo": os.environ.get("FMK_DEMO_EVENT", "")}),
+                                           "demo": os.environ.get("FMK_DEMO_EVENT", ""), "covers": COVERS, "usual": USUAL}),
         ("POST", r"/api/events", lambda h: (h.count(), h.service.create_event(h.json()))[1]),
+        ("GET", r"/api/notes/([0-9a-f]{20})", lambda h, n: h.service.note(n)),
+        ("POST", E + "/cover", lambda h, e: h.service.set_cover(e, h.key(), h.json().get("cover"))),
         ("GET", E, lambda h, e: h.service.invitation(e)),
         ("GET", E + "/album", lambda h, e: h.service.album(e)),
         ("GET", E + "/desk", lambda h, e: h.service.desk(e, h.key())),
@@ -115,10 +120,26 @@ class Handler(BaseHTTPRequestHandler):
         if asset and (STATIC / asset[1]).is_file():
             fresh = urlparse(self.path).query != f"v={VERSION}" and not path.endswith(".woff2")
             return self.file(STATIC / asset[1], "no-cache" if fresh else "public, max-age=31536000, immutable")
-        if path == "/" or re.fullmatch(r"/(g|o|a)/[\w-]+", path):
-            html = (STATIC / "index.html").read_text("utf-8").replace("%V%", VERSION).replace("%BASE%", self.base())
-            return self.send(200, html.encode(), TYPES[".html"], {"Cache-Control": "no-cache"})
+        app = re.fullmatch(r"/(?:([goan])/([\w-]+))?", path)
+        if app:
+            fill = {"V": VERSION, "BASE": self.base(), **self.card(*app.groups())}
+            page = re.sub(r"%([A-Z]+)%", lambda m: html.escape(fill[m[1]]), (STATIC / "index.html").read_text("utf-8"))
+            return self.send(200, page.encode(), TYPES[".html"], {"Cache-Control": "no-cache"})
         raise Problem(404, "not_found")
+
+    def card(self, page, name) -> dict:
+        """What WhatsApp, Facebook or X show above a link. They read the page without running it."""
+        plain = {"TITLE": "Forget-Me-Knot", "ABOUT": "The podcast your guests make about you.",
+                 "PICTURE": f"{self.base()}/static/share.jpg"}
+        if page not in ("a", "g", "n"):
+            return plain
+        try:
+            event = self.service.note(name) if page == "n" else self.service.invitation(name)
+        except Problem:
+            return plain
+        about = event["question"] if page == "g" else PHRASES[event["lang"]]["card_album" if page == "a" else "card_note"]
+        return {"TITLE": event["title"], "ABOUT": about,
+                "PICTURE": f"{self.base()}/static/cover-{event['cover']}.jpg?v={VERSION}"}
 
     def file(self, path, cache):
         """Safari will not play audio unless the server answers byte ranges."""
