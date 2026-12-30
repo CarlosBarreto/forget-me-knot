@@ -498,7 +498,7 @@ async function album(id) {
     data.read_only && form());
 }
 function reasons(data, byId, color, top) {
-  const why = s => s.reason.startsWith("knot:") ? w.why.knot(s.reason.slice(5)) : w.why.solo;
+  const why = s => s.reason.startsWith("knot:") ? w.why.knot(s.reason.slice(5)) : w.why[s.reason] || w.why.solo;
   return el("section", { className: "why" }, el("div", {}, el("h2", {}, w.how), el("p", {}, w.rules[0], " ", w.rules[1])),
     el("ol", {}, data.episode.segments.map((s, i) => s.kind === "clip" && el("li", { vars: { "--c": color[s.story_id], "--w": s.seconds } }, el("button", { type: "button", onclick: () => top.seek(i) }, el("b", {}, byId[s.story_id]?.guest || ""), el("span", {}, why(s)), el("time", {}, time(s.seconds)), el("i", {})))),
       data.episode.skipped.filter(s => s.reason !== "not_approved").map(s => el("li", { className: "out" }, el("b", {}, s.guest), el("span", {}, w.out[s.reason])))));

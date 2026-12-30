@@ -9,6 +9,8 @@ from .text import same_word, terms
 EPISODE_SECONDS = 180
 MIN_CLIP, MAX_CLIP = 10.0, 40.0
 PAUSE_BREAK = 0.9
+SHORTEST_EXTRA = 4.0       # a second answer has to say something, unless that is all there was
+BREATH = 0.45
 HOST_CHARS_PER_SECOND = 14
 
 
@@ -36,10 +38,10 @@ def sentences(words) -> list:
     return out + ([current] if current else [])
 
 
-def best_clip(story, keys, max_seconds, ignore):
+def best_clip(takes, keys, max_seconds, ignore, whole=False):
     """The run of whole sentences with most shared words, then most names, then earliest."""
     best = None
-    for take in story.takes:
+    for take in takes:
         parts = sentences(take.words)
         for i in range(len(parts)):
             for j in range(i, len(parts)):
@@ -48,6 +50,8 @@ def best_clip(story, keys, max_seconds, ignore):
                 if seconds > max_seconds and j > i:
                     break
                 cut = seconds > max_seconds
+                if cut and whole:
+                    break
                 if cut:                            # one endless sentence: cut between words
                     run = [w for w in run if w.end - run[0].start <= max_seconds] or run[:1]
                     seconds = run[-1].end - run[0].start
@@ -60,6 +64,31 @@ def best_clip(story, keys, max_seconds, ignore):
                 if cut:
                     break
     return best and (best[1], best[2])
+
+
+def length(run) -> float:
+    return run[-1].end - run[0].start
+
+
+def mentions(run, keys, ignore) -> bool:
+    return any(same_word(k, key) for k in terms(run, ignore) for key in keys)
+
+
+def clips_of(story, keys, share, ignore) -> list:
+    """[(take, run)]: the answer to the question goes first, then what they added, if it fits in their share."""
+    first, more = best_clip(story.takes[:1], keys, share, ignore), story.takes[1:]
+    if not more:
+        return [first]
+    if keys and not mentions(first[1], keys, ignore) and mentions(more[0].words, keys, ignore):
+        # The shared moment is only in the second answer: it has to be heard, so it chooses its place first.
+        if share < 2 * MIN_CLIP:
+            return [best_clip(more, keys, share, ignore)]
+        second = best_clip(more, keys, share / 2, ignore)
+        return [best_clip(story.takes[:1], keys, share - length(second[1]) - BREATH, ignore), second]
+    second = best_clip(more, keys, share - length(first[1]) - BREATH, ignore, whole=True)
+    if second and (length(second[1]) >= SHORTEST_EXTRA or len(second[1]) == len(second[0].words)):
+        return [first, second]
+    return [first]
 
 
 def host(text) -> Segment:
@@ -88,31 +117,37 @@ def cut_episode(event, budget=EPISODE_SECONDS) -> dict:
     for knot, members in groups:
         block = []
         for story in members:
-            take, run = best_clip(story, knot.keys if knot else set(), share, ignore)
-            block.append(Segment("clip", " ".join(w.text for w in run), run[-1].end - run[0].start, story.id,
-                                 take.media, run[0].start, run[-1].end,
-                                 "knot:" + ", ".join(knot.topics) if knot else "solo",
-                                 [[w.text, round(w.start - run[0].start, 2)] for w in run]))
+            keys, clips = knot.keys if knot else set(), []
+            for take, run in clips_of(story, keys, share, ignore):
+                reason = "follow" if take is not story.takes[0] else "answer" if knot else "solo"
+                if mentions(run, keys, ignore):
+                    reason = "knot:" + ", ".join(knot.topics)
+                clips.append(Segment("clip", " ".join(w.text for w in run), length(run), story.id, take.media,
+                                     run[0].start, run[-1].end, reason,
+                                     [[w.text, round(w.start - run[0].start, 2)] for w in run]))
+            block.append(clips)
         # A knot needs at least two voices; if only part fits, keep the ones that do.
         kept, used = [], 0.0
-        for clip in block:
-            if used + clip.seconds + 4 <= left:
-                kept.append(clip)
-                used += clip.seconds + 4
+        for clips in block:
+            needs = sum(c.seconds for c in clips) + 4
+            if used + needs <= left:
+                kept.append(clips)
+                used += needs
             else:
-                skipped.append({"guest": stories[clip.story_id].guest, "reason": "no_room"})
+                skipped.append({"guest": stories[clips[0].story_id].guest, "reason": "no_room"})
         if not kept:
             continue
-        names = [stories[c.story_id].guest for c in kept]
-        for i, clip in enumerate(kept):
+        names = [stories[clips[0].story_id].guest for clips in kept]
+        for i, clips in enumerate(kept):
             if i:
                 line = say["next"].format(name=names[i])
             elif knot and len(kept) > 1:
                 line = say["knot"].format(names=join_names(names, event.lang), topic=knot.topics[0], first=names[0])
             else:
                 line = say["solo"].format(name=names[0])
-                clip.reason = "solo"
-            segments += [host(line), clip]
+                for n, clip in enumerate(clips):
+                    clip.reason = "follow" if n else "solo"
+            segments += [host(line), *clips]
         heard += names
         left -= used
     if heard:

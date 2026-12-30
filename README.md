@@ -20,7 +20,8 @@ No guest needs an app or an account. Built for Fly.io Hack-mas 2026.
 
 ## It cannot invent a memory
 
-Rules pick every clip, not a language model, and the album shows the reason for each one. The host only says fixed
+Rules pick every clip, not a language model, and the album shows the reason for each one. Each guest's answer to the
+question goes first; what they said to the agent's follow-up comes next when it fits. The host only says fixed
 phrases. No guest's voice is cloned.
 
 ## Sprites connectors

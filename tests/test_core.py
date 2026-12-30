@@ -99,6 +99,45 @@ class Editor(unittest.TestCase):
             clips = sum(s["kind"] == "clip" for s in plan["segments"])
             self.assertEqual(clips + sum(s["reason"] == "no_room" for s in plan["skipped"]), n)
 
+    @staticmethod
+    def two(sid, guest, first, second, pace=0.4):
+        s = story(sid, guest, first, pace=pace)
+        s.takes += story(sid + "2", guest, second, pace=pace).takes
+        return s
+
+    def clips(self, *stories):
+        return [s for s in cut_episode(event(*stories))["segments"] if s["kind"] == "clip"]
+
+    def test_the_answer_goes_before_the_follow_up(self):
+        first, second = "Lo mejor fue la comida.", "Bueno, estaba casi todo el club en esa mesa larga del fondo. " * 3
+        clips = self.clips(self.two("a", "Sofía", first, second.strip()))
+        self.assertEqual([(c["media"], c["reason"]) for c in clips], [("a.wav", "solo"), ("a2.wav", "follow")])
+        self.assertEqual(clips[0]["text"], first)
+
+    def test_follow_up_only_when_a_whole_sentence_fits(self):
+        long = " ".join(["Aquel viaje fue larguísimo y nadie quería volver."] * 11)       # 35 of the 40 seconds
+        clips = self.clips(self.two("a", "Sofía", long, " ".join(["palabra"] * 60) + "."))
+        self.assertEqual([c["media"] for c in clips], ["a.wav"])
+        self.assertEqual([c["media"] for c in self.clips(self.two("a", "Sofía", DANCE, "Sí. " + long * 2))][0], "a.wav")
+
+    def test_a_knot_told_in_the_follow_up_is_heard(self):
+        clips = self.clips(self.two("a", "Sofía", DANCE, TRIP_A), story("b", "Diego", TRIP_B))
+        self.assertEqual([c["reason"].split(":")[0] for c in clips], ["answer", "knot", "knot"])
+        self.assertIn("Mazunte", clips[1]["text"])
+        crowd = [self.two("a", "Sofía", DANCE, TRIP_A), story("b", "Diego", TRIP_B)]
+        crowd += [story(f"s{i}", f"Invitado{i}", f"Todo empezó con {w} aquella madrugada.") for i, w in enumerate(
+            ("mariachis", "tacos", "lluvia", "globos", "sillas", "perros", "aplausos", "flores", "velas", "zapatos"))]
+        mine = [c for c in self.clips(*crowd) if c["story_id"] == "a"]
+        self.assertTrue(any("Mazunte" in c["text"] for c in mine))
+
+    def test_two_answers_stay_in_budget(self):
+        long = " ".join(["Aquel viaje fue larguísimo y nadie quería volver."] * 20)
+        for n in (1, 3, 12, 40):
+            plan = cut_episode(event(*(self.two(f"s{i}", f"Invitado{i}", DANCE, long) for i in range(n))))
+            self.assertLessEqual(sum(s["seconds"] for s in plan["segments"]), 185, n)
+            heard = {s["story_id"] for s in plan["segments"] if s["kind"] == "clip"}
+            self.assertEqual(len(heard) + sum(s["reason"] == "no_room" for s in plan["skipped"]), n)
+
     def test_endless_sentence_is_cut(self):
         plan = cut_episode(event(story("a", "Sofía", " ".join(["palabra"] * 300))))
         self.assertLessEqual(max(s["seconds"] for s in plan["segments"] if s["kind"] == "clip"), 40)
