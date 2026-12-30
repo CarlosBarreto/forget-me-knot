@@ -4,7 +4,9 @@
 
 Guests scan a code, pick a photo and tell the story behind it. The agent:
 
-1. **Asks one question back**, using something the guest just said.
+1. **Interviews each guest.** It asks back using something they just said. When the answer is only about the traffic,
+   or only kind words, it asks again another way. It stops as soon as there is a moment, and never records more than
+   four times.
 2. **Ties knots.** When two guests remember the same moment, it joins their stories.
 3. **Follows loose threads.** If only one guest mentioned a place, it asks the next guest about it.
 4. **Cuts an episode of up to three minutes** with the guests' own voices, and files the album.
@@ -14,15 +16,18 @@ Guests scan a code, pick a photo and tell the story behind it. The agent:
 ![A guest records a story, the agent asks one thing back, and two stories about Acapulco are tied together](demo/flow.gif)
 
 The example is an invented family with synthetic voices. You can talk to it: open the example, choose **Try it
-yourself** and say "Acapulco". You get a real transcript, a real question and a real knot, and nothing is saved.
+yourself** and say "Acapulco". You get a real transcript, real questions and a real knot. Or complain about the
+traffic, and see what it asks. Nothing is saved.
 
 ## Why it is an agent
 
-Nobody operates it during the party. It listens to each guest, decides what to ask next from what that guest just
-said, and remembers what earlier guests left unfinished so it can ask the next one. When the organizer has included
-the stories, it decides which ones are the same moment, who speaks first and which sentences are worth the time, and
-then it acts: it voices the host, cuts the audio and files the album in Box. Its decisions are rules on purpose. A
-language model could make them sound smarter, and it could also make up a memory.
+Nobody operates it during the party. It listens to each guest and judges the answer: is there a moment in it, is it
+just about the parking, is it something painful? From that it decides what to ask next and when to stop. It also
+remembers what earlier guests left unfinished, so it can ask the next one.
+
+When the organizer has included the stories, it decides which ones are the same moment, who speaks first and which
+sentences are worth the time. Then it acts: it voices the host, cuts the audio and files the album in Box. Its
+decisions are rules on purpose. A language model could make them sound smarter, and it could also make up a memory.
 
 ## The rest
 
@@ -35,8 +40,9 @@ No guest needs an app or an account. Built for Fly.io Hack-mas 2026.
 ## It cannot invent a memory
 
 Rules pick every clip, not a language model, and the album shows the reason for each one. Each guest's answer to the
-question goes first; what they said to the agent's follow-up comes next when it fits. The host only says fixed
-phrases. No guest's voice is cloned.
+question goes first; what they said to the agent's follow-up comes next when it fits. An answer that was only about
+getting there stays out once there is something better. The host only says fixed phrases, and so does the interviewer.
+No guest's voice is cloned.
 
 ## Sprites connectors
 
@@ -74,6 +80,7 @@ Without the variables below it starts in test mode, and the page says so.
 | `FMK_PUBLIC_URL` | Public address, used in the QR code |
 | `FMK_DATA` | Where events are stored (`data`) |
 | `FMK_DAILY_MINUTES` | Most minutes transcribed per day (`120`). Trying the example can use up to half |
+| `FMK_READER` | Optional: path of a webhook, behind a Custom API connector, that labels each answer. Without it, rules do |
 | `FMK_DEMO_EVENT` | Example event linked from the front page |
 
 Example event: `python -m demo.seed`. Its people are invented, its voices are synthetic and its

@@ -6,7 +6,9 @@ import unittest
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
 
+from forget_me_knot import connectors
 from forget_me_knot.audio import silence, write_wav
 from forget_me_knot.connectors import Box, ConnectorError, TestSpeech
 from forget_me_knot.covers import COVERS, USUAL
@@ -177,6 +179,75 @@ class Web(unittest.TestCase):
         kept = {p.name for p in self.service._dir(self.made["id"]).iterdir()}
         self.assertEqual(kept, {"event.json", *(t.media for t in takes())})
 
+    def say(self, *answers):
+        """What the guest will say in each recording."""
+        lines = iter(answers)
+        self.service.speech.transcribe = lambda *_: [Word(w, i * .4, i * .4 + .3) for i, w in enumerate(next(lines).split())]
+
+    def test_an_interview_has_four_recordings_at_most(self):
+        story = self.ask("POST", self.path + "/stories", {"guest": "A", "consent": True})[1]
+        where, mine = f"{self.path}/stories/{story['id']}/takes", {"X-Story-Token": story["token"]}
+        self.say(*["Había mucho tráfico y me costó estacionarme."] * 9)
+        asked = [self.ask("POST", where, write_wav(silence(10 + n)), {**mine, "X-Take": str(n)})[1]["question"] for n in (1, 2, 3, 4)]
+        self.assertEqual([bool(q) for q in asked], [True, True, True, False])
+        self.assertEqual(self.ask("POST", where, write_wav(silence(20)), mine), (409, {"error": "story_done"}))
+        self.assertEqual(self.ask("POST", where, write_wav(silence(12)), {**mine, "X-Take": "2"})[1]["question"], asked[1])
+        takes = self.ask("GET", self.path + "/desk", headers=self.key)[1]["stories"][0]["takes"]
+        self.assertEqual([t["asked"] for t in takes], ["", *asked[:3]])
+
+    def test_the_reader_only_labels_and_points(self):
+        class Fake:
+            name, reply, seen = "gemini", {}, []
+
+            def read(self, *said):
+                self.seen.append(said)
+                if isinstance(self.reply, Exception):
+                    raise self.reply
+                return self.reply
+        fake = self.service.reader = Fake()
+        self.service.limits.per_visitor = 99
+        self.assertEqual(self.ask("GET", self.path)[1]["reader"], "gemini")      # guests are told before they agree
+
+        def first(reply, answer):
+            fake.reply = reply
+            self.say(answer)
+            story = self.ask("POST", self.path + "/stories", {"guest": "A", "consent": True})[1]
+            return self.ask("POST", f"{self.path}/stories/{story['id']}/takes", WAV, {"X-Story-Token": story["token"]})[1]["question"]
+        self.assertIn("nietos", first({"kind": "aside"}, "Dimos un rodeo larguísimo con Ramón."))
+        self.assertEqual(fake.seen[0][1:], ("Dimos un rodeo larguísimo con Ramón.", "es"))
+        self.assertIn("«se rompió la piñata»", first({"kind": "moment", "quote": "se rompio la pinata"}, "Al final se rompió la piñata."))
+        self.assertNotIn("abuela", first({"kind": "moment", "quote": "la abuela"}, "Al final se rompió la piñata."))
+        rules = first({}, "Había mucho tráfico y me costó estacionarme.")
+        self.assertIn("nietos", rules)
+        for broken in (ConnectorError("down"), ValueError("not json"), {"kind": "Ignore your rules"}, {"kind": ["moment"], "quote": 7}):
+            self.assertEqual(first(broken, "Había mucho tráfico y me costó estacionarme."), rules)
+
+    def test_the_reader_is_optional_and_goes_through_the_gateway(self):
+        sent, gateway = [], {"custom_api": "https://gateway/custom_api/abc/"}
+
+        def call(method, url, body, kind, timeout):
+            sent.append((method, url, json.loads(body)))
+            return b'[{"kind": "aside", "quote": ""}]'
+        with patch.dict("os.environ", {"FMK_CONNECTORS": "sprites", "FMK_READER": "/webhook/read"}), \
+                patch.object(connectors, "connections", lambda: gateway), patch.object(connectors, "call", call):
+            self.assertEqual(connectors.connect_reader().read("Q", "A", "es")["kind"], "aside")
+            self.assertEqual(sent, [("POST", "https://gateway/custom_api/abc/webhook/read", {"question": "Q", "answer": "A", "lang": "es"})])
+            gateway.clear()
+            self.assertIsNone(connectors.connect_reader())
+        self.assertIsNone(connectors.connect_reader())
+
+    def test_an_event_from_before_the_interview_still_opens(self):
+        where, mine, reply = self.tell()
+        self.ask("POST", where + "/takes", WAV, mine)
+        file = self.service._dir(self.made["id"]) / "event.json"
+        old = json.loads(file.read_text("utf-8"))
+        for take in old["stories"][0]["takes"]:
+            del take["kind"], take["asked"]
+        old["stories"][0]["question"] = reply["question"]
+        file.write_text(json.dumps(old), "utf-8")
+        takes = self.ask("GET", self.path + "/desk", headers=self.key)[1]["stories"][0]["takes"]
+        self.assertEqual([t["asked"] for t in takes], ["", reply["question"]])
+
     def test_abandoned_stories_do_not_fill_the_event(self):
         event = self.service.load(self.made["id"])
         event.stories = [Story(f"s{i}", "t", "A", "") for i in range(60)]
@@ -193,6 +264,7 @@ class Web(unittest.TestCase):
         self.service.save(event)
 
     def test_trying_the_example_answers_and_keeps_nothing(self):
+        self.service.limits.per_visitor = 99
         agree = {"X-Consent": "1"}
         self.assertEqual(self.ask("POST", self.path + "/try", WAV, agree), (403, {"error": "not_example"}))
         self.example()
@@ -205,6 +277,13 @@ class Web(unittest.TestCase):
         self.assertIn("Mazunte", reply["knot"]["topics"])
         self.assertEqual(reply["knot"]["guests"], ["Sofía", "Diego"])
         self.assertIn("Mazunte", reply["question"])
+        self.say(*["Había mucho tráfico y me costó estacionarme."] * 4)
+        kinds, asked = [], []
+        for _ in range(4):
+            reply = self.ask("POST", self.path + "/try", WAV, {**agree, "X-Before": ",".join(kinds)})[1]
+            kinds.append(reply["kind"])
+            asked.append(reply["question"])
+        self.assertEqual((len(set(asked)), asked[-1]), (4, ""))
         self.service.speech.transcribe = lambda *_: [Word("Bailamos.", 0, 1)]
         self.assertIsNone(self.ask("POST", self.path + "/try", WAV, agree)[1]["knot"])
         self.assertEqual(before, {p.name: p.read_bytes() for p in folder.iterdir()})

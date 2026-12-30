@@ -3,7 +3,6 @@
 from dataclasses import dataclass, field
 from itertools import combinations
 
-from .phrases import PHRASES, join_names
 from .text import normalize, same_word, stem, terms
 
 NAME_WEIGHT, WORD_WEIGHT, MIN_SCORE = 3, 1, 3
@@ -92,16 +91,3 @@ def loose_threads(event, limit=3) -> list:
         if s.id not in tied:
             out += [{"word": shown, "guest": s.guest} for shown, is_name in by_story[s.id].values() if is_name][:1]
     return out[:limit]
-
-
-def follow_up(event, story) -> str:
-    phrases = PHRASES[event.lang]
-    if story.takes[0].duration < 12:
-        return phrases["follow_short"]
-    names = [shown for shown, is_name in terms(story.words, ignored_words(event)).values() if is_name]
-    if names:
-        return phrases["follow_name"].format(word=names[0])
-    if not event.honorees:
-        return phrases["follow_all"]
-    key = "follow_faces" if len(event.honorees) > 1 else "follow_face"
-    return phrases[key].format(who=join_names(event.honorees, event.lang))

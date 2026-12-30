@@ -2,7 +2,8 @@ import unittest
 
 from forget_me_knot.audio import RATE, cut, level, read_wav, seconds, silence, write_wav
 from forget_me_knot.editor import cut_episode, sentences
-from forget_me_knot.knots import find_knots, follow_up, loose_threads
+from forget_me_knot.interview import MAX_TAKES, next_question, own_words, read_answer
+from forget_me_knot.knots import find_knots, loose_threads
 from forget_me_knot.models import Event, Story, Take, Word
 from forget_me_knot.phrases import join_names, opening_question
 from forget_me_knot.text import same_word, stem
@@ -59,9 +60,9 @@ class Knots(unittest.TestCase):
     def test_loose_thread_and_follow_up(self):
         e = event(story("a", "Sofía", TRIP_A))
         self.assertEqual(loose_threads(e), [{"word": "Mazunte", "guest": "Sofía"}])
-        self.assertIn("¿quién más", follow_up(e, e.stories[0]))
+        self.assertIn("¿quién más", next_question(e, e.stories[0]))
         long = story("b", "Diego", TRIP_B + " " + TRIP_B + " " + TRIP_B)
-        self.assertIn("Mazunte", follow_up(e, long))
+        self.assertIn("Mazunte", next_question(e, long))
 
 
 class Everyone(unittest.TestCase):
@@ -72,7 +73,69 @@ class Everyone(unittest.TestCase):
     def test_event_about_nobody_asks_about_the_others(self):
         party = event(lang="es", honorees=(), kind="together")
         self.assertEqual(opening_question(party), "¿Qué fue lo que más te gustó?")
-        self.assertNotIn("{", follow_up(party, story("s1", "Lupita", "lo mejor fue la escoba que se rompió " * 5)))
+        self.assertNotIn("{", next_question(party, story("s1", "Lupita", "lo mejor fue la escoba que se rompió " * 5)))
+
+
+PARKING = {"es": "Al llegar había mucho tráfico y me costó estacionarme.", "en": "There was so much traffic and I could not find parking."}
+PRAISE = {"es": "Todo estuvo muy bonito, muchas felicidades.", "en": "Everything was beautiful, congratulations."}
+
+
+class Interview(unittest.TestCase):
+    def talk(self, *answers, lang="es", honorees=(), kind="together", pace=0.4):
+        """The questions a guest gets after each answer."""
+        party, asked = event(lang=lang, honorees=honorees, kind=kind), []
+        guest = story("a", "Lupita", answers[0], pace=pace)
+        takes, guest.takes = [story("a", "Lupita", a, pace=pace).takes[0] for a in answers], []
+        for take in takes:
+            take.kind = read_answer(party, take.words)
+            guest.takes.append(take)
+            asked.append(next_question(party, guest))
+        return asked, guest
+
+    def test_the_traffic_is_not_the_story(self):
+        asked, guest = self.talk(PARKING["es"], "Bailé con mi mamá y nos ganó la risa. " * 5)
+        self.assertEqual(asked[0], "¿Y eso fue lo más emocionante, o hay algo del evento que les quieras contar a tus nietos?")
+        self.assertTrue(asked[1])                                        # now there is a moment: one more detail
+        self.assertEqual([t.kind for t in guest.takes], ["aside", "moment"])
+        self.assertEqual(guest.told, guest.takes[1:])
+        about = self.talk(PARKING["en"], lang="en", honorees=("Marta",), kind="birthday")[0]
+        self.assertIn("something about Marta to tell your grandchildren", about[0])
+
+    def test_it_never_asks_for_ever_nor_the_same_thing(self):
+        for lang in ("es", "en"):
+            for answers in ([PARKING[lang]] * 9, [PRAISE[lang]] * 9, [PARKING[lang], PRAISE[lang]] * 5):
+                asked, _ = self.talk(*answers[:MAX_TAKES], lang=lang)
+                self.assertEqual((len(asked), asked[-1]), (4, ""), answers[0])
+                self.assertEqual(len(set(asked[:3])), 3)
+                self.assertTrue(all(asked[:3]) and "{" not in "".join(asked))
+
+    def test_one_more_question_is_enough_for_a_good_story(self):
+        self.assertEqual(self.talk("Bailé con mi mamá y nos ganó la risa.", "Se quitó los zapatos y siguió.")[0][1], "")
+        self.assertEqual(self.talk("Bailé con mi mamá y nos ganó la risa.", PARKING["es"])[0][1], "")
+        self.assertEqual(self.talk(PRAISE["es"], "Eso es todo.", "Nada más, gracias.")[0][2], "")
+
+    def test_something_painful_is_asked_once_and_gently(self):
+        asked, _ = self.talk("Mi abuelo murió en marzo y a él le encantaban las posadas.", "Que se le quería mucho, ya murió.")
+        self.assertEqual(asked, ["Gracias por contarlo. ¿Qué te gustaría que recordáramos?", ""])
+        self.assertNotIn("Gracias por contarlo", self.talk("Me estaba muriendo de risa con mi primo.")[0][0])
+
+    def test_a_street_in_a_complaint_is_not_a_moment(self):
+        self.assertIn("nietos", self.talk("Había un tráfico horrible en Periférico y di mil vueltas para estacionarme.")[0][0])
+
+    def test_quotes_are_only_what_was_said(self):
+        words = story("a", "Lupita", "Luego Ramón rompió la piñata, con la escoba.").takes[0].words
+        self.assertEqual(own_words(words, "rompio la PIÑATA"), "rompió la piñata")
+        for invented in ("la abuela", "", "rompió piñata", "{who}", "Luego Ramón rompió la piñata con la escoba"):
+            self.assertEqual(own_words(words, invented), "")
+
+    def test_the_episode_leaves_the_traffic_out(self):
+        _, guest = self.talk(PARKING["es"], TRIP_A)
+        guest.takes[1].media, guest.approved = "good.wav", True
+        plan = cut_episode(event(guest))
+        self.assertEqual([s["media"] for s in plan["segments"] if s["kind"] == "clip"], ["good.wav"])
+        _, only = self.talk(PARKING["es"])
+        only.approved = True
+        self.assertEqual(sum(s["kind"] == "clip" for s in cut_episode(event(only))["segments"]), 1)      # all there is
 
 
 class Editor(unittest.TestCase):

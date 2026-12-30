@@ -62,6 +62,25 @@ class Deepgram:
                     "application/json")
 
 
+class Reader:
+    """An n8n workflow where Gemini says what kind of answer this is and points at a few of the guest's own words.
+
+    It returns a label, never a question. If it is slow or down, the rules in interview.py answer instead.
+    """
+    name = "gemini"
+
+    def __init__(self, url):
+        self.url = url
+
+    def read(self, question: str, answer: str, lang: str) -> dict:
+        body = json.dumps({"question": question, "answer": answer, "lang": lang}).encode()
+        reply = json.loads(call("POST", self.url, body, "application/json", timeout=8))
+        reply = reply[0] if isinstance(reply, list) and reply else reply
+        if not isinstance(reply, dict):
+            raise ValueError("the reader did not send an object")
+        return reply
+
+
 class TestSpeech:
     """Local double: a fixed text and a hum. It never pretends to have listened."""
     name = "test"
@@ -136,6 +155,26 @@ def connect():
     """(speech, box) for this Sprite. Fails loudly: silence would look like test mode."""
     if os.environ.get("FMK_CONNECTORS") != "sprites":
         return TestSpeech(), None
+    found = connections()
+    if "deepgram" not in found:
+        raise ConnectorError("this Sprite has no access to a Deepgram connector")
+    return Deepgram(found["deepgram"]), Box(found["box"]) if "box" in found else None
+
+
+def connect_reader():
+    """Optional: FMK_READER is the path of the webhook behind this Sprite's Custom API connector."""
+    path = os.environ.get("FMK_READER", "").strip("/")
+    if not path or os.environ.get("FMK_CONNECTORS") != "sprites":
+        return None
+    base = connections().get("custom_api")
+    if not base:
+        print("FMK_READER is set but this Sprite has no Custom API connector: rules will read the answers", flush=True)
+        return None
+    return Reader(f"{base.rstrip('/')}/{path}")
+
+
+def connections() -> dict:
+    """{provider: address in the gateway} for the connectors this Sprite may use."""
     for wait in (2, 5, 0):                           # a Sprite can wake up before its network does
         try:
             reply = json.loads(call("GET", GATEWAY, timeout=20))
@@ -144,7 +183,4 @@ def connect():
             if not wait:
                 raise
             time.sleep(wait)
-    found = {c["provider"]: c["gateway_base_url"] for c in reply["connections"]}
-    if "deepgram" not in found:
-        raise ConnectorError("this Sprite has no access to a Deepgram connector")
-    return Deepgram(found["deepgram"]), Box(found["box"]) if "box" in found else None
+    return {c["provider"]: c["gateway_base_url"] for c in reply["connections"]}

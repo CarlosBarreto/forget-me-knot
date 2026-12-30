@@ -484,7 +484,7 @@ async function guest(id) {
   } },
     event.threads.length > 0 && el("div", { className: "threads" }, event.threads.map((t, i) => el("p", { vars: { "--c": YARN[i] } }, w.loose(t.word, t.guest)))),
     field(w.name, name), el("label", { className: "pick" }, preview, pick, picker), caption,
-    el("label", { className: "check" }, yes, el("span", {}, w.consent(names(event.honorees)), " ", event.box ? w.consentBox : w.consentMore)),
+    el("label", { className: "check" }, yes, el("span", {}, w.consent(names(event.honorees)), " ", event.reader && w.consentReader, " ", event.box ? w.consentBox : w.consentMore)),
     el("button", { type: "submit" }, w.goRecord));
   show(first, elsewhere(), form, left.length > 0 && el("section", { className: "sheet left" }, el("p", { className: "lead-in" }, w.already), left.map(s => el("div", {}, el("p", {}, s.guest), eraser(id, s))))); first.weave();
 
@@ -503,11 +503,13 @@ async function guest(id) {
       if (!story) story = await api("POST", `/api/events/${id}/stories`, { guest: name.value, caption: captionInput.value, consent: yes.checked });
       if (photo) { await api("PUT", base() + "/photo", photo, headers(), 60); photo = null; }
       const reply = await api("POST", base() + "/takes", wav, { ...headers(), "X-Take": "1" }, 120);
-      mine.add(id, { id: story.id, token: story.token, guest: name.value.trim() }); more(reply);
+      mine.add(id, { id: story.id, token: story.token, guest: name.value.trim() }); more(reply, 2);
     });
   }
-  function more(reply) {
-    const s = record(reply.question, w.answer, async wav => { await api("POST", base() + "/takes", wav, { ...headers(), "X-Take": "2" }, 120); done(); },
+  // The server decides when the interview is over: it stops asking. Four recordings at most.
+  function more(reply, take) {
+    if (!reply.question) return done();
+    const s = record(reply.question, w.answer, async wav => more(await api("POST", base() + "/takes", wav, { ...headers(), "X-Take": String(take) }, 120), take + 1),
       [el("button", { type: "button", className: "clear", onclick: done }, w.skip)]);
     s.after(el("section", { className: "heard" }, el("h2", {}, w.heard), el("blockquote", {}, reply.transcript)));
   }
@@ -526,16 +528,18 @@ async function guest(id) {
   // The example takes no stories, but it answers: a real transcript, a real question and a real knot, and nothing is kept.
   function tryout() {
     const yes = el("input", { type: "checkbox", required: true }), back = el("a", { className: "button quiet", href: `/a/${id}` }, w.openAlbum);
-    const send = wav => api("POST", `/api/events/${id}/try`, wav, { "X-Consent": "1" }, 120);
+    const send = (wav, said = []) => api("POST", `/api/events/${id}/try`, wav, { "X-Consent": "1", "X-Before": said.map(r => r.kind).join(",") }, 120);
     show(first, elsewhere(), el("form", { className: "sheet", noValidate: true, onsubmit: e => {
       e.preventDefault(); if (!check([[yes, yes.checked, w.miss.consent]])) return;
-      record(event.question, w.trySend, async wav => { const reply = await send(wav); question(reply); });
+      record(event.question, w.trySend, async wav => question([await send(wav)]));
     } }, el("p", { className: "lead-in" }, w.tryLead(names(event.honorees))), event.hint && el("p", {}, w.tryHint(event.hint.word, names(event.hint.guests))),
-      el("label", { className: "check" }, yes, el("span", {}, w.tryConsent)), el("div", { className: "row" }, el("button", { type: "submit" }, w.goRecord), back)));
+      el("label", { className: "check" }, yes, el("span", {}, w.tryConsent, " ", event.reader && w.consentReader)), el("div", { className: "row" }, el("button", { type: "submit" }, w.goRecord), back)));
     first.weave();
-    const question = reply => {
-      const s = record(reply.question, w.answer, async wav => result([reply, await send(wav)]), [el("button", { type: "button", className: "clear", onclick: () => result([reply]) }, w.skip)]);
-      s.after(el("section", { className: "heard" }, el("h2", {}, w.heard), el("blockquote", {}, reply.transcript)));
+    const question = said => {
+      const last = said[said.length - 1];
+      if (!last.question) return result(said);
+      const s = record(last.question, w.answer, async wav => question([...said, await send(wav, said)]), [el("button", { type: "button", className: "clear", onclick: () => result(said) }, w.skip)]);
+      s.after(el("section", { className: "heard" }, el("h2", {}, w.heard), el("blockquote", {}, last.transcript), el("p", {}, w.tryRead[last.kind])));
     };
     const result = said => {
       const knot = said.find(r => r.knot)?.knot; clear();
@@ -560,7 +564,7 @@ async function desk(id) {
     const swap = el("button", { type: "button", className: s.approved ? "quiet" : "", disabled: data.read_only, onclick: () => busy(swap, "…", async () => { await act(`/stories/${s.id}/approve`, { approved: !s.approved }); await again(); }) }, s.approved ? w.unapprove : w.approve);
     return el("article", { className: "story", vars: { "--c": YARN[i % YARN.length] } }, s.photo ? el("img", { src: media(id, s.photo), alt: s.caption }) : el("div", { className: "swatch" }),
       el("div", {}, el("header", {}, el("h3", {}, s.guest), el("p", { className: s.approved ? "state yes" : "state" }, s.approved ? w.included : w.waiting)),
-        s.takes.map((t, n) => [n > 0 && el("p", { className: "note" }, s.question), el("blockquote", {}, t.transcript), player(media(id, t.media), t.duration, w.listenTo(s.guest))]), swap));
+        s.takes.map((t, n) => [n > 0 && el("p", { className: "note" }, t.asked), el("blockquote", {}, t.transcript), player(media(id, t.media), t.duration, w.listenTo(s.guest))]), swap));
   });
   const cut = el("button", { type: "button", disabled: !ready || data.read_only, onclick: () => busy(cut, w.cutting, async () => { await act("/episode", {}, 120); await again(); }, 170) }, data.episode.media ? w.recut : w.cut);
   const box = el("button", { type: "button", className: "quiet", disabled: !ready || data.read_only, onclick: () => busy(box, w.boxing, async () => { await act("/archive", {}, 300); await again(); }, 350) }, w.box);

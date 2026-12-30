@@ -1,5 +1,7 @@
 from dataclasses import asdict, dataclass, field
 
+WEAK = ("aside", "vague", "done")       # answers with nothing to keep yet
+
 
 @dataclass
 class Word:
@@ -14,6 +16,8 @@ class Take:
     media: str
     duration: float
     words: list = field(default_factory=list)
+    kind: str = "moment"        # what the interviewer read in it
+    asked: str = ""             # the question it answers; empty for the first one
 
     @property
     def transcript(self) -> str:
@@ -33,8 +37,13 @@ class Story:
     approved: bool = False
 
     @property
+    def told(self) -> list:
+        """The takes worth hearing: once there is a moment, the traffic on the way there is left out."""
+        return [t for t in self.takes if t.kind not in WEAK] or self.takes
+
+    @property
     def words(self) -> list:
-        return [w for take in self.takes for w in take.words]
+        return [w for take in self.told for w in take.words]
 
 
 @dataclass
@@ -61,8 +70,9 @@ class Event:
     def from_dict(cls, data: dict) -> "Event":
         data = dict(data)
         data["stories"] = [
-            Story(**{**s, "takes": [Take(t["media"], t["duration"], [Word(**w) for w in t["words"]])
-                                    for t in s["takes"]]})
+            Story(**{**s, "takes": [
+                Take(**{"asked": s["question"] if n else "", **t, "words": [Word(**w) for w in t["words"]]})
+                for n, t in enumerate(s["takes"])]})
             for s in data["stories"]]
         return cls(**data)
 

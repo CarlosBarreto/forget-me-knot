@@ -14,7 +14,7 @@ from urllib.parse import quote, urlparse
 
 import segno
 
-from .connectors import connect
+from .connectors import connect, connect_reader
 from .covers import COVERS, USUAL
 from .phrases import PHRASES
 from .service import Limits, Problem, Service
@@ -46,7 +46,8 @@ class Handler(BaseHTTPRequestHandler):
         ("PUT", E + S + "/photo", lambda h, e, s: h.service.add_photo(e, s, h.token(), h.body(MAX_PHOTO))),
         ("POST", E + S + "/takes", lambda h, e, s: h.service.add_take(e, s, h.token(), h.body(MAX_AUDIO),
                                                                               h.headers.get("X-Take"))),
-        ("POST", E + "/try", lambda h, e: (h.count(), h.service.try_take(e, h.headers.get("X-Consent"), h.body(MAX_AUDIO)))[1]),
+        ("POST", E + "/try", lambda h, e: (h.count(), h.service.try_take(e, h.headers.get("X-Consent"), h.body(MAX_AUDIO),
+                                                                             h.headers.get("X-Before")))[1]),
         ("DELETE", E + S, lambda h, e, s: h.service.remove_story(e, s, h.token(), h.key())),
         ("POST", E + S + "/approve", lambda h, e, s: h.service.approve(e, h.key(), s, h.json().get("approved"))),
         ("POST", E + "/episode", lambda h, e: h.service.make_episode(e, h.key())),
@@ -191,7 +192,7 @@ def build(root, host="127.0.0.1", port=8080, service=None) -> ThreadingHTTPServe
     limits = Limits(daily_minutes=int(os.environ.get("FMK_DAILY_MINUTES", "120")))
     handler = type("BoundHandler", (Handler,), {
         "service": service or Service(root, *connect(), limits,
-                                      box_for_all=os.environ.get("FMK_BOX_FOR_ALL") == "1")})
+                                      box_for_all=os.environ.get("FMK_BOX_FOR_ALL") == "1", reader=connect_reader())})
     return Server((host, port), handler)
 
 
@@ -203,7 +204,8 @@ def main():
     args = parser.parse_args()
     server = build(args.data, args.host, args.port)
     print(f"Forget-Me-Knot on http://{args.host}:{args.port} · speech: {server.RequestHandlerClass.service.speech.name}"
-          f" · box: {bool(server.RequestHandlerClass.service.box)}", flush=True)
+          f" · box: {bool(server.RequestHandlerClass.service.box)}"
+          f" · reader: {'gemini' if server.RequestHandlerClass.service.reader else 'rules'}", flush=True)
     server.serve_forever()
 
 

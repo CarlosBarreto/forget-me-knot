@@ -1,4 +1,4 @@
-"""The agent: receives stories, asks one question, ties knots, cuts the episode, files the album."""
+"""The agent: receives stories, interviews each guest, ties knots, cuts the episode, files the album."""
 
 import hashlib
 import hmac
@@ -17,8 +17,9 @@ from .audio import cut, level, read_wav, seconds, silence, write_wav
 from .connectors import ConnectorError
 from .covers import COVERS, cover_of
 from .editor import cut_episode
-from .knots import find_knots, follow_up, loose_threads
-from .models import Event, Story, Take
+from .interview import ANSWERS, next_question, own_words, read_answer
+from .knots import find_knots, loose_threads
+from .models import WEAK, Event, Story, Take
 from .phrases import KINDS, PHRASES, opening_question
 
 MAX_TAKE_SECONDS = 125
@@ -90,11 +91,11 @@ class Limits:
 
 
 class Service:
-    def __init__(self, root, speech, box=None, limits=None, box_for_all=False):
+    def __init__(self, root, speech, box=None, limits=None, box_for_all=False, reader=None):
         self.root = Path(root)
         (self.root / "events").mkdir(parents=True, exist_ok=True)
         self.speech, self.box, self.limits = speech, box, limits or Limits()
-        self.box_for_all = box_for_all
+        self.box_for_all, self.reader = box_for_all, reader
         self.locks, self.guard = defaultdict(threading.RLock), threading.Lock()
 
     # -- storage ----------------------------------------------------------
@@ -177,7 +178,8 @@ class Service:
                 "id": event.id, "kind": event.kind, "title": event.title, "honorees": event.honorees,
                 "lang": event.lang, "question": opening_question(event), "threads": loose_threads(event),
                 "voices": len(event.approved()), "box": self.can_archive(event), "cover": cover_of(event),
-                "note": note_id(event.id), "read_only": event.read_only, "max_seconds": 120}
+                "note": note_id(event.id), "read_only": event.read_only, "max_seconds": 120,
+                "reader": self.reader.name if self.reader else ""}
 
     @staticmethod
     def _guests(event, knot) -> list:
@@ -249,42 +251,64 @@ class Service:
     @staticmethod
     def _place(story, wanted) -> int:
         """Which take this is. A phone that lost the answer sends the same number again."""
-        place = int(wanted) if wanted in ("1", "2") else len(story.takes) + 1
-        if story.approved or place > 2 or place > len(story.takes) + 1:
-            raise Problem(409, "story_done")
+        place = int(wanted) if wanted in ("1", "2", "3", "4") else len(story.takes) + 1
+        new = place > len(story.takes)
+        if story.approved or place > len(story.takes) + 1 or (new and story.takes and not story.question):
+            raise Problem(409, "story_done")               # the interview is over when there is nothing left to ask
         return place
 
     def add_take(self, event_id, story_id, token, data, wanted=None) -> dict:
         event = self.load(event_id)
         story = self._story(event, story_id, token or "")
         place = self._place(story, wanted)
-        reply = lambda s: {"transcript": s.takes[place - 1].transcript, "question": s.question if place == 1 else ""}
+        reply = lambda s: {"transcript": s.takes[place - 1].transcript,
+                           "question": s.question if place == len(s.takes) else s.takes[place].asked}
         if place <= len(story.takes) and self.media(event_id, story.takes[place - 1].media).read_bytes() == data:
             return reply(story)                        # we already have it: do not pay to hear it twice
         wav, length, words = self._listen(data, event.lang)
+        asked = story.takes[place - 1].asked if place <= len(story.takes) else story.question
+        kind, quote = self._judge(event, asked, words)
         with self.lock(event_id):                      # reload: transcribing took a while
             event = self.load(event_id)
             story = self._story(event, story_id, token or "")
             place = self._place(story, str(place))
             old = [t.media for t in story.takes[place - 1:place]]
-            story.takes[place - 1:place] = [Take(self._keep(event_id, wav, ".wav"), length, words)]
-            if place == 1:
-                story.question = follow_up(event, story)
+            story.takes[place - 1:place] = [Take(self._keep(event_id, wav, ".wav"), length, words, kind, asked)]
+            if place == len(story.takes):
+                story.question = next_question(event, story, quote)
             self.save(event)
         self._drop(event_id, *old)
         return reply(story)
 
-    def try_take(self, event_id, consent, data) -> dict:
+    def _judge(self, event, asked, words) -> tuple:
+        """(kind, quote) of an answer. The model may only pick a label and point at words the guest really said."""
+        kind = read_answer(event, words)
+        if not self.reader:
+            return kind, ""
+        try:
+            told = self.reader.read(asked or opening_question(event), " ".join(w.text for w in words), event.lang)
+        except (ConnectorError, ValueError) as error:
+            print(f"reader failed, rules answered: {error}", flush=True)
+            return kind, ""
+        if kind != "tender" and told.get("kind") in ANSWERS:      # when either one hears something painful, be gentle
+            kind = told["kind"]
+        return kind, own_words(words, str(told.get("quote") or "")) if kind == "moment" else ""
+
+    def try_take(self, event_id, consent, data, before="") -> dict:
         """Lets anybody talk to the example. It answers as it would at a party and writes nothing down."""
         event = self.load(event_id)
         if not event.read_only:
             raise Problem(403, "not_example")
         if consent != "1":
             raise Problem(400, "consent")
+        said = [Take("", 0, kind=k) for k in (before or "").split(",") if k in ANSWERS]     # nothing is kept: the phone reminds us
         _, length, words = self._listen(data, event.lang, TRY_SHARE)
-        story = Story("try", "", "", now(), takes=[Take("", length, words)], approved=True)
-        knot = next((k for k in find_knots(event, [*event.approved(), story]) if story.id in k.story_ids), None)
-        return {"transcript": story.takes[0].transcript, "question": follow_up(event, story),
+        kind, quote = self._judge(event, "", words)
+        story = Story("try", "", "", now(), takes=[*said, Take("", length, words, kind)], approved=True)
+        alone = Story("try", "", "", now(), takes=story.takes[-1:], approved=True)
+        knots = [] if kind in WEAK else find_knots(event, [*event.approved(), alone])
+        knot = next((k for k in knots if alone.id in k.story_ids), None)
+        return {"transcript": story.takes[-1].transcript, "question": next_question(event, story, quote), "kind": kind,
                 "knot": {"topics": knot.topics, "guests": self._guests(event, knot)} if knot else None}
 
     def remove_story(self, event_id, story_id, token=None, key=None):
@@ -305,8 +329,8 @@ class Service:
         return {**self.invitation(event_id), "episode": event.episode, "archive": event.archive,
                 "speech": self.speech.name,
                 "stories": [{"id": s.id, "guest": s.guest, "caption": s.caption, "photo": s.photo,
-                             "approved": s.approved, "question": s.question,
-                             "takes": [{"media": t.media, "transcript": t.transcript, "duration": t.duration}
+                             "approved": s.approved,
+                             "takes": [{"media": t.media, "transcript": t.transcript, "duration": t.duration, "asked": t.asked}
                                        for t in s.takes]} for s in event.stories if s.takes]}
 
     def set_cover(self, event_id, key, cover) -> dict:
@@ -428,6 +452,5 @@ class Service:
                           if f["story"] in names],
                 "knots": [{"story_ids": k.story_ids, "topics": k.topics} for k in find_knots(event)],
                 "stories": [{"id": s.id, "guest": s.guest, "caption": s.caption, "photo": s.photo,
-                             "question": s.question,
-                             "takes": [{"media": t.media, "transcript": t.transcript, "duration": t.duration}
+                             "takes": [{"media": t.media, "transcript": t.transcript, "duration": t.duration, "asked": t.asked}
                                        for t in s.takes]} for s in event.approved()]}

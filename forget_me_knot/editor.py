@@ -76,7 +76,8 @@ def mentions(run, keys, ignore) -> bool:
 
 def clips_of(story, keys, share, ignore) -> list:
     """[(take, run)]: the answer to the question goes first, then what they added, if it fits in their share."""
-    first, more = best_clip(story.takes[:1], keys, share, ignore), story.takes[1:]
+    takes = story.told
+    first, more = best_clip(takes[:1], keys, share, ignore), takes[1:]
     if not more:
         return [first]
     if keys and not mentions(first[1], keys, ignore) and mentions(more[0].words, keys, ignore):
@@ -84,7 +85,7 @@ def clips_of(story, keys, share, ignore) -> list:
         if share < 2 * MIN_CLIP:
             return [best_clip(more, keys, share, ignore)]
         second = best_clip(more, keys, share / 2, ignore)
-        return [best_clip(story.takes[:1], keys, share - length(second[1]) - BREATH, ignore), second]
+        return [best_clip(takes[:1], keys, share - length(second[1]) - BREATH, ignore), second]
     second = best_clip(more, keys, share - length(first[1]) - BREATH, ignore, whole=True)
     if second and (length(second[1]) >= SHORTEST_EXTRA or len(second[1]) == len(second[0].words)):
         return [first, second]
