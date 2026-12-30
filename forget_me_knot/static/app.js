@@ -131,9 +131,21 @@ function hush(except) {
   // On an iPhone the mute switch silences a page unless it says it is playing. Recording needs it back on auto.
   try { if (navigator.audioSession) navigator.audioSession.type = except ? "playback" : "auto"; } catch {}
 }
+// A browser can load a recording and still have no way to play it out loud. Say so instead of pretending.
+function honest(audio) {
+  let timer;
+  const stop = code => { clearTimeout(timer); audio.pause(); fail({ code }); };
+  audio.addEventListener("error", () => stop(/RENDER/i.test(audio.error?.message || "") ? "no_sound" : "no_play"));
+  audio.addEventListener("play", () => {
+    const from = audio.currentTime; clearTimeout(timer);
+    timer = setTimeout(() => { if (!audio.paused && audio.readyState > 2 && audio.currentTime === from) stop("no_sound"); }, 4000);
+  });
+  return audio;
+}
+const sound = audio => { if (audio.error) audio.load(); return audio.play(); };
 // The browser's own controls read 0:00 until the file loads. We already know how long it is.
 function player(src, length, name) {
-  const audio = new Audio(); audio.preload = "none"; audio.src = src;
+  const audio = honest(new Audio()); audio.preload = "none"; audio.src = src;
   const clock = el("span", { className: "clock" }), button = el("button", { type: "button", "aria-label": name, "aria-pressed": "false", onclick: () => audio.paused ? play() : audio.pause() }, PLAY(), PAUSE());
   const range = el("input", { type: "range", min: 0, max: length, step: .1, value: 0, "aria-label": w.seek, oninput: () => {
     const to = Number(range.value);
@@ -142,7 +154,7 @@ function player(src, length, name) {
   } });
   const box = el("div", { className: "player" }, button, range, clock);
   const tell = t => { clock.textContent = `${time(t)} / ${time(length)}`; range.setAttribute("aria-valuetext", time(t)); range.style.setProperty("--at", `${t / length * 100}%`); };
-  const play = () => { hush(audio); audio.play().catch(error => error.name !== "AbortError" && fail({ code: "audio" })); };
+  const play = () => { hush(audio); sound(audio).catch(() => {}); };
   const on = state => { box.classList.toggle("on", state); button.setAttribute("aria-pressed", String(state)); };
   let frame; const tick = () => { range.value = audio.currentTime; tell(Math.min(length, audio.currentTime)); if (!audio.paused) frame = requestAnimationFrame(tick); };
   audio.addEventListener("play", () => { on(true); cancelAnimationFrame(frame); tick(); });
@@ -192,7 +204,7 @@ function opening(data, { title, extra, note, cover }) {
 
   const episode = data?.episode;
   if (episode?.media) {
-    const audio = el("audio", { preload: "metadata", src: media(data.id, episode.media) }), { segments } = episode, lines = phrases(segments), total = episode.duration;
+    const audio = honest(el("audio", { preload: "metadata", src: media(data.id, episode.media) })), { segments } = episode, lines = phrases(segments), total = episode.duration;
     const who = el("p", { className: "who" }), line = el("p", { className: "line" });
     const caption = el("div", { className: "caption", "aria-hidden": "true" }, who, line);
     const label = el("span", {}, w.play), clock = el("span", { className: "clock" }, time(total));
@@ -208,7 +220,7 @@ function opening(data, { title, extra, note, cover }) {
         const wave = new Uint8Array(512);
         if (scene) scene.level = () => { if (audio.paused) return 0; meter.getByteTimeDomainData(wave); let sum = 0; for (const v of wave) sum += (v - 128) ** 2; return Math.min(1, Math.sqrt(sum / 512) / 22); };
       } catch (error) { console.warn(error); }
-      context?.resume(); hush(audio); audio.play().catch(() => fail({}));
+      context?.resume(); hush(audio); sound(audio).catch(() => {});
     };
     let frame;
     function tick() {
@@ -260,8 +272,8 @@ function picture(data, story, color) {
 
 function voice(id, story, color) {
   let i = 0;
-  const audio = new Audio(), text = el("span", {}, w.listenTo(story.guest));
-  const button = el("button", { type: "button", className: "listen", vars: { "--c": color }, onclick: () => { if (!audio.paused) return audio.pause(); if (!audio.src) audio.src = media(id, story.takes[0].media); hush(audio); audio.play().catch(fail); } }, PLAY(), PAUSE(), text);
+  const audio = honest(new Audio()), text = el("span", {}, w.listenTo(story.guest));
+  const button = el("button", { type: "button", className: "listen", vars: { "--c": color }, onclick: () => { if (!audio.paused) return audio.pause(); if (!audio.src) audio.src = media(id, story.takes[0].media); hush(audio); sound(audio).catch(() => {}); } }, PLAY(), PAUSE(), text);
   audio.addEventListener("play", () => button.classList.add("on"));
   audio.addEventListener("pause", () => button.classList.remove("on"));
   audio.addEventListener("ended", () => { i = (i + 1) % story.takes.length; audio.src = media(id, story.takes[i].media); if (i) audio.play().catch(() => {}); });

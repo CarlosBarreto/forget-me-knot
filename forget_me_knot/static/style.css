@@ -194,12 +194,12 @@ noscript { display: block; padding: 8rem var(--edge); }
 @media (max-width: 760px) {
   .bar nav { gap: 1.1rem; } .bar nav a:nth-of-type(2) { display: none; }
   .foot { grid-template-columns: 1fr; } .headline, .caption { grid-area: auto; } .live .headline { display: none; } .opening:not(.live) .caption { display: none; }
-  .live .labels { display: none; } .actions > * { flex: 1 1 auto; } .actions .clear { padding-inline: .8rem; } .speaker { bottom: auto; top: 5.4rem; width: 46vw; } .speaker:has(.cover) { width: 40vw; } .caption { min-height: 11rem; }
+  .live .labels { display: none; } .actions > * { flex: 1 1 auto; } .actions .clear { padding-inline: .8rem; } .speaker { bottom: auto; top: 5.4rem; width: 46vw; } .speaker:has(.cover) { width: min(40vw, 190px); } .caption { min-height: 11rem; }
   .f1, .f2, .f3, .f4, .f5, .alone figure:nth-child(n) { grid-column: 1 / -1; margin-top: 0; }
   .tent { width: 74%; } .tell { aspect-ratio: auto; min-height: 30rem; } .honest, .why, .desk { grid-template-columns: minmax(0, 1fr); }
   .tieing { margin: 0 calc(-1 * var(--edge)); gap: 6px; } .tieing canvas { inset: -14% 0; width: 100%; height: 128%; } .tieing .photo { aspect-ratio: 3 / 4; }
   .pair { grid-template-columns: 1fr; gap: 2.4rem; }
-  .catalogue > div { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem .7rem; } .face { top: 5.4rem; bottom: auto; width: 40vw; }
+  .catalogue > div { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem .7rem; } .face { top: 5.4rem; bottom: auto; width: min(40vw, 190px); }
   .notice { grid-template-columns: 1fr; } .notice > img { height: auto; width: 62vw; } .notice .row > * { flex: 1 1 40%; }
   .invite, .list, .episode { grid-column: auto; grid-row: auto; } .story { grid-template-columns: 1fr; } .story img, .swatch { max-width: 240px; }
   .why li button { grid-template-columns: 1fr auto; } .why li span { grid-column: 1; grid-row: 2; color: var(--grey); }
