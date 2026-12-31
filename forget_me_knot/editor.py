@@ -103,7 +103,7 @@ def cut_episode(event, budget=EPISODE_SECONDS) -> dict:
     if not stories:
         return {"segments": [], "skipped": skipped, "knots": [], "budget": budget}
     say, ignore = PHRASES[event.lang], ignored_words(event)
-    knots = sorted(find_knots(event, list(stories.values())), key=lambda k: -len(k.story_ids))
+    knots = sorted(find_knots(event, list(stories.values())), key=lambda k: (not k.said, -len(k.story_ids)))
     tied = {sid for k in knots for sid in k.story_ids}
 
     intro = host(say["intro"].format(title=event.title))
@@ -118,11 +118,11 @@ def cut_episode(event, budget=EPISODE_SECONDS) -> dict:
     for knot, members in groups:
         block = []
         for story in members:
-            keys, clips = knot.keys if knot else set(), []
+            keys, clips = knot.keys_of(story.id, ignore) if knot else set(), []
             for take, run in clips_of(story, keys, share, ignore):
                 reason = "follow" if take is not story.takes[0] else "answer" if knot else "solo"
                 if mentions(run, keys, ignore):
-                    reason = "knot:" + ", ".join(knot.topics)
+                    reason = "moment:" + knot.said[story.id] if knot.said else "knot:" + ", ".join(knot.topics)
                 clips.append(Segment("clip", " ".join(w.text for w in run), length(run), story.id, take.media,
                                      run[0].start, run[-1].end, reason,
                                      [[w.text, round(w.start - run[0].start, 2)] for w in run]))
@@ -143,7 +143,7 @@ def cut_episode(event, budget=EPISODE_SECONDS) -> dict:
             if i:
                 line = say["next"].format(name=names[i])
             elif knot and len(kept) > 1:
-                line = say["knot"].format(names=join_names(names, event.lang), topic=knot.topics[0], first=names[0])
+                line = say["moment" if knot.said else "knot"].format(names=join_names(names, event.lang), topic=knot.topics[0], first=names[0])
             else:
                 line = say["solo"].format(name=names[0])
                 for n, clip in enumerate(clips):
@@ -154,4 +154,4 @@ def cut_episode(event, budget=EPISODE_SECONDS) -> dict:
     if heard:
         segments.append(host(say["outro"].format(names=join_names(dict.fromkeys(heard), event.lang))))
     return {"segments": [asdict(s) for s in segments] if heard else [], "skipped": skipped, "budget": budget,
-            "knots": [{"story_ids": k.story_ids, "topics": k.topics} for k in knots]}
+            "knots": [k.to_dict() for k in knots]}

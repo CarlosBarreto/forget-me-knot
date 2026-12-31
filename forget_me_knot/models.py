@@ -35,6 +35,7 @@ class Story:
     question: str = ""
     takes: list = field(default_factory=list)
     approved: bool = False
+    compare: bool = False       # the guest agreed that Gemini may compare this story with the others
 
     @property
     def told(self) -> list:
@@ -62,6 +63,7 @@ class Event:
     stories: list = field(default_factory=list)
     episode: dict = field(default_factory=dict)
     archive: dict = field(default_factory=dict)
+    moments: list = None      # [{story id: the words that show it}] told by two guests or more; None until somebody looks
 
     def to_dict(self) -> dict:
         return asdict(self)

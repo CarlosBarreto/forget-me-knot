@@ -13,8 +13,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 from forget_me_knot import connectors  # noqa: E402
-from forget_me_knot.interview import own_words, read_answer  # noqa: E402
+from forget_me_knot.interview import read_answer  # noqa: E402
 from forget_me_knot.models import Event, Word  # noqa: E402
+from forget_me_knot.text import own_words  # noqa: E402
 
 DATA = json.loads(Path(__file__).with_name("answers.json").read_text("utf-8"))
 

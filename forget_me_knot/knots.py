@@ -1,11 +1,17 @@
-"""Finds the stories that talk about the same moment, and says why."""
+"""Ties stories together, and says why. There are two kinds of knot, and each one is called what it is:
+
+- two guests tell the same moment. Gemini finds these, and has to point at words each guest really said;
+- two guests mention the same place, name or things. Rules find these, with or without Gemini.
+"""
 
 from dataclasses import dataclass, field
 from itertools import combinations
 
-from .text import normalize, same_word, stem, terms
+from .models import Word
+from .text import normalize, own_words, same_word, stem, terms
 
 NAME_WEIGHT, WORD_WEIGHT, MIN_SCORE = 3, 1, 3
+SHORTEST_PROOF, LONGEST_PROOF = 2, 16       # words
 
 
 @dataclass
@@ -13,6 +19,32 @@ class Knot:
     story_ids: list
     topics: list                      # shown forms, strongest first
     keys: set = field(default_factory=set)
+    said: dict = field(default_factory=dict)      # only for the same moment: {story id: the words that show it}
+
+    def to_dict(self) -> dict:
+        return {"story_ids": self.story_ids, "topics": self.topics, "said": self.said}
+
+    def keys_of(self, story_id, ignore) -> set:
+        """What a clip of this story should contain to be about the knot."""
+        return set(terms([Word(w, 0, 0) for w in self.said[story_id].split()], ignore)) if self.said else self.keys
+
+
+def checked_moments(stories, told) -> list:
+    """The moments a model claims, reduced to what can be proved. `stories` maps the ids it saw to the real stories."""
+    found, used = [], set()
+    for moment in told if isinstance(told, list) else []:
+        if not isinstance(moment, dict) or moment.get("same") is not True or not isinstance(moment.get("evidence"), list):
+            continue
+        said = {}
+        for proof in moment["evidence"]:
+            story = stories.get(str(proof.get("story"))) if isinstance(proof, dict) else None
+            words = own_words(story.words, proof.get("words"), LONGEST_PROOF) if story else ""
+            if story and story.id not in used and len(words.split()) >= SHORTEST_PROOF:
+                said[story.id] = words
+        if len(said) > 1:                              # with one voice there is no knot
+            found.append(said)
+            used |= set(said)
+    return found
 
 
 def ignored_words(event) -> set:
@@ -40,7 +72,19 @@ def shared(a: dict, b: dict) -> list:
 
 
 def find_knots(event, stories=None) -> list:
+    """The same moments first, then what the remaining stories have in common."""
     stories = event.approved() if stories is None else stories
+    order = [s.id for s in stories]
+    knots = []
+    for moment in event.moments or []:
+        said = {sid: moment[sid] for sid in order if sid in moment}
+        if len(said) > 1:
+            title = min(said.values(), key=lambda words: (len(words.split()) < 3, len(words)))
+            knots.append(Knot(list(said), [title], said=said))
+    return knots + shared_words(event, stories, {sid for k in knots for sid in k.story_ids})
+
+
+def shared_words(event, stories, tied=frozenset()) -> list:
     by_story = story_terms(event, stories)
     # A word that most guests say describes the party, not one moment.
     counts = {}
@@ -52,7 +96,7 @@ def find_knots(event, stories=None) -> list:
         by_story = {sid: {k: v for k, v in f.items() if k not in common} for sid, f in by_story.items()}
 
     pairs = []
-    for a, b in combinations([s.id for s in stories], 2):
+    for a, b in combinations([s.id for s in stories if s.id not in tied], 2):
         matches = shared(by_story[a], by_story[b])
         score = sum(m[0] for m in matches)
         if score >= MIN_SCORE:

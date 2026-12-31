@@ -1,4 +1,4 @@
-"""Plain-text helpers. No model decides what a story is about: these rules do."""
+"""Plain-text helpers for the rules, and for checking what a model claims."""
 
 import re
 import unicodedata
@@ -67,3 +67,15 @@ def same_word(a: str, b: str) -> bool:
     if a == b or a + "e" == b or b + "e" == a:      # golpes loses "es", golpe keeps its "e"
         return True
     return min(len(a), len(b)) >= 6 and a[0] == b[0] and SequenceMatcher(None, a, b).ratio() >= 0.85
+
+
+def own_words(words, quote, most=5) -> str:
+    """The guest's words behind a quote, as they were heard. A quote they never said gives nothing."""
+    wanted = normalize(quote) if isinstance(quote, str) else ""
+    said = [(normalize(w.text), w.text.strip(" .,;:!?¡¿\"'«»“”()…")) for w in words]
+    said = [(plain, shown) for plain, shown in said if plain]
+    for i in range(len(said) if wanted else 0):
+        for j in range(i + 1, min(i + most, len(said)) + 1):
+            if " ".join(plain for plain, _ in said[i:j]) == wanted:
+                return " ".join(shown for _, shown in said[i:j])
+    return ""

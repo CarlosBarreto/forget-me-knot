@@ -226,6 +226,75 @@ class Web(unittest.TestCase):
         for broken in (ConnectorError("down"), ValueError("not json"), {"kind": "Ignore your rules"}, {"kind": ["moment"], "quote": 7}):
             self.assertEqual(first(broken, "Había mucho tráfico y me costó estacionarme."), rules)
 
+    def matcher(self, proofs):
+        """A reader that finds, in what it is given, the stories holding these words."""
+        class Fake:
+            name, seen, down = "gemini", [], False
+
+            def read(self, *_):
+                return {"kind": "moment", "quote": ""}
+
+            def same(self, question, stories, lang):
+                self.seen.append(stories)
+                if self.down:
+                    raise ConnectorError("down")
+                evidence = [{"story": i, "words": p} for i, text in stories.items() for p in proofs if p in text]
+                return [{"evidence": evidence, "against": "none", "same": True}]
+        self.service.limits.per_visitor = 99
+        self.service.reader = Fake()
+        return self.service.reader
+
+    def include(self, guest, text, agreed=True):
+        self.say(text)
+        story = self.ask("POST", self.path + "/stories", {"guest": guest, "consent": True, **({"compare": True} if agreed else {})})[1]
+        where, mine = f"{self.path}/stories/{story['id']}", {"X-Story-Token": story["token"]}
+        self.assertEqual(self.ask("POST", where + "/takes", WAV, mine)[0], 200)
+        self.assertEqual(self.ask("POST", where + "/approve", {"approved": True}, self.key)[0], 200)
+        return story["id"], where, mine
+
+    def test_two_guests_tell_the_same_moment(self):
+        reader = self.matcher(["agarró fuego", "vi llamas"])
+        a, where, mine = self.include("Tomasa", "El betún agarró fuego y nadie se movió.")
+        b, _, _ = self.include("Ritaluz", "Yo sólo vi llamas y corrí con la cubeta.")
+        self.include("Old phone", "También vi llamas desde la cocina.", agreed=False)
+        self.assertEqual(self.ask("GET", self.path + "/album")[1]["knots"], [])        # nobody has looked yet
+        episode = self.ask("POST", self.path + "/episode", {}, self.key)[1]
+        self.assertEqual(reader.seen, [{"1": "El betún agarró fuego y nadie se movió.", "2": "Yo sólo vi llamas y corrí con la cubeta."}])
+        self.assertIn("Tomasa y Ritaluz recordaron el mismo momento. Empieza Tomasa.", [s["text"] for s in episode["segments"]])
+        self.assertEqual(self.ask("GET", self.path + "/album")[1]["knots"],
+                         [{"story_ids": [a, b], "topics": ["vi llamas"], "said": {a: "agarró fuego", b: "vi llamas"}}])
+        self.ask("POST", self.path + "/episode", {}, self.key)
+        self.assertEqual(len(reader.seen), 1)                                         # nothing changed: do not ask again
+        self.assertEqual(self.ask("DELETE", where, headers=mine)[0], 200)             # taking it back undoes the knot
+        album = self.ask("GET", self.path + "/album")[1]
+        self.assertEqual((album["knots"], album["episode"]), ([], {}))
+        self.assertNotIn("agarró fuego", (self.service._dir(self.made["id"]) / "event.json").read_text("utf-8"))
+
+    def test_without_the_reader_there_is_still_an_episode(self):
+        reader = self.matcher([])
+        reader.down = True
+        self.include("Tomasa", "Fuimos juntos a Mazunte.")
+        self.include("Ritaluz", "En Mazunte llovió toda la noche.")
+        for tries in (1, 2):                                                          # and next time it asks again
+            episode = self.ask("POST", self.path + "/episode", {}, self.key)[1]
+            self.assertIn("Tomasa y Ritaluz mencionaron lo mismo: Mazunte. Empieza Tomasa.", [s["text"] for s in episode["segments"]])
+            self.assertEqual(len(reader.seen), tries)
+        self.service.reader = None
+        self.include("Sin lector", "Bailamos.")
+        self.assertFalse(self.service.load(self.made["id"]).stories[-1].compare)
+
+    def test_trying_the_example_can_tell_the_same_moment(self):
+        self.include("Tomasa", "El betún agarró fuego y nadie se movió.")
+        event = self.service.load(self.made["id"])
+        event.read_only = True
+        self.service.save(event)
+        self.matcher(["agarró fuego", "vi llamas"])
+        self.say("Yo sólo vi llamas y corrí.", "Bailamos hasta las seis.")
+        knot = self.ask("POST", self.path + "/try", WAV, {"X-Consent": "1"})[1]["knot"]
+        self.assertEqual((knot["guests"], knot["mine"], knot["theirs"]), (["Tomasa"], "vi llamas", ["agarró fuego"]))
+        self.assertIsNone(self.ask("POST", self.path + "/try", WAV, {"X-Consent": "1"})[1]["knot"])
+        self.assertIsNone(self.service.load(self.made["id"]).moments)
+
     def test_the_reader_is_optional_and_goes_through_the_gateway(self):
         sent, gateway = [], {"gemini": "https://gateway/gemini/abc/"}
         wrap = lambda *parts: {"candidates": [{"content": {"role": "model", "parts": list(parts)}}]}

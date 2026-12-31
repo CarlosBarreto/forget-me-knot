@@ -164,17 +164,6 @@ def read_answer(event, words) -> str:
     return "moment" if left else "vague"
 
 
-def own_words(words, quote) -> str:
-    """The guest's words behind a quote, as they were heard. A quote they never said gives nothing."""
-    wanted = normalize(quote)
-    said = [(normalize(w.text), w.text.strip(" .,;:!?¡¿\"'«»“”()…")) for w in words]
-    for i in range(len(said) if wanted else 0):
-        for j in range(i + 1, min(i + 5, len(said)) + 1):
-            if " ".join(n for n, _ in said[i:j]) == wanted:
-                return " ".join(shown for _, shown in said[i:j])
-    return ""
-
-
 def next_question(event, story, quote="") -> str:
     """The next fixed phrase, or nothing when the interview is over."""
     say, takes, last = PHRASES[event.lang], story.takes, story.takes[-1]

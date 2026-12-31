@@ -17,11 +17,11 @@ from .audio import cut, level, read_wav, seconds, silence, write_wav
 from .connectors import ConnectorError
 from .covers import COVERS, cover_of
 from .editor import cut_episode
-from .interview import ANSWERS, next_question, own_words, read_answer
-from .knots import find_knots, ignored_words, loose_threads
+from .interview import ANSWERS, next_question, read_answer
+from .knots import checked_moments, find_knots, ignored_words, loose_threads
 from .models import WEAK, Event, Story, Take
 from .phrases import KINDS, PHRASES, opening_question
-from .text import normalize
+from .text import normalize, own_words
 
 MAX_TAKE_SECONDS = 125
 MAX_STORIES = 60
@@ -209,7 +209,8 @@ class Service:
             if sum(bool(s.takes) for s in event.stories) >= MAX_STORIES or len(event.stories) >= 5 * MAX_STORIES:
                 raise Problem(429, "event_full")
             story = Story(secrets.token_urlsafe(8), secrets.token_urlsafe(18), clean(data.get("guest"), 40), now(),
-                          clean(data.get("caption"), 120, required=False))
+                          clean(data.get("caption"), 120, required=False),
+                          compare=bool(self.reader) and data.get("compare") is True)
             event.stories.append(story)
             self.save(event)
         return {"id": story.id, "token": story.token}
@@ -300,7 +301,7 @@ class Service:
             return kind, ""
         if told.get("kind") in ANSWERS:                # it understands; the rules only know words
             kind = told["kind"]
-        quote = own_words(words, str(told.get("quote") or "")) if kind == "moment" else ""
+        quote = own_words(words, told.get("quote")) if kind == "moment" else ""
         known = ignored_words(event)                   # "You mentioned Marta" at Marta's birthday says nothing
         return kind, "" if all(w in known for w in normalize(quote).split()) else quote
 
@@ -316,10 +317,25 @@ class Service:
         kind, quote = self._judge(event, "", words)
         story = Story("try", "", "", now(), takes=[*said, Take("", length, words, kind)], approved=True)
         alone = Story("try", "", "", now(), takes=story.takes[-1:], approved=True)
-        knots = [] if kind in WEAK else find_knots(event, [*event.approved(), alone])
+        everyone = [*event.approved(), alone]
+        if kind not in WEAK and self.reader:
+            event.moments = [m for m in self._same_moments(event, everyone) or [] if alone.id in m]
+        knots = [] if kind in WEAK else find_knots(event, everyone)
         knot = next((k for k in knots if alone.id in k.story_ids), None)
         return {"transcript": story.takes[-1].transcript, "question": next_question(event, story, quote), "kind": kind,
-                "knot": {"topics": knot.topics, "guests": self._guests(event, knot)} if knot else None}
+                "knot": {"topics": knot.topics, "guests": self._guests(event, knot), "mine": knot.said.get(alone.id, ""),
+                         "theirs": [knot.said[i] for i in knot.said if i != alone.id]} if knot else None}
+
+    def _same_moments(self, event, stories):
+        """Asks which stories tell the same moment, without saying whose they are. None when nobody could answer."""
+        numbered = {str(n): s for n, s in enumerate(stories, 1)}
+        try:
+            told = self.reader.same(opening_question(event), {n: " ".join(w.text for w in s.words) for n, s in numbered.items()},
+                                    event.lang)
+        except (ConnectorError, ValueError) as error:
+            print(f"reader failed, only shared words tie knots: {error}", flush=True)
+            return None
+        return checked_moments(numbered, told)
 
     def remove_story(self, event_id, story_id, token=None, key=None):
         with self.lock(event_id):
@@ -368,13 +384,16 @@ class Service:
     def _forget_episode(event) -> str:
         """The episode must never keep a voice that was taken back."""
         old = event.episode.get("media", "")
-        event.episode = {}
+        event.episode, event.moments = {}, None
         return old
 
     def make_episode(self, event_id, key) -> dict:
         event = self.owner(event_id, key)
         before = [(s.id, s.approved, len(s.takes)) for s in event.stories]
-        plan = cut_episode(event)
+        if event.moments is None and self.reader:
+            agreed = [s for s in event.approved() if s.compare and any(t.kind not in WEAK for t in s.takes)]
+            event.moments = self._same_moments(event, agreed) if len(agreed) > 1 else []
+        moments, plan = event.moments, cut_episode(event)
         if not plan["segments"]:
             raise Problem(409, "nothing_approved")
         audio, takes = silence(0.3), {}
@@ -394,6 +413,7 @@ class Service:
             if before != [(s.id, s.approved, len(s.takes)) for s in event.stories]:
                 raise Problem(409, "changed_meanwhile")
             old = self._forget_episode(event)
+            event.moments = moments
             event.episode = {**plan, "media": self._keep(event_id, write_wav(audio), ".wav"),
                              "duration": round(seconds(audio), 1), "made_at": now(), "voice": self.speech.name}
             self.save(event)
@@ -460,7 +480,7 @@ class Service:
         return {**self.invitation(event_id), "episode": event.episode, "in_box": event.archive.get("files", 0),
                 "filed": [{"guest": names[f["story"]], "files": f["files"]} for f in event.archive.get("list", [])
                           if f["story"] in names],
-                "knots": [{"story_ids": k.story_ids, "topics": k.topics} for k in find_knots(event)],
+                "knots": [k.to_dict() for k in find_knots(event)],
                 "stories": [{"id": s.id, "guest": s.guest, "caption": s.caption, "photo": s.photo,
                              "takes": [{"media": t.media, "transcript": t.transcript, "duration": t.duration, "asked": t.asked}
                                        for t in s.takes]} for s in event.approved()]}

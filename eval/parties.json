@@ -1,0 +1,1355 @@
+[
+ {
+  "id": 1,
+  "lang": "es",
+  "kind": "birthday",
+  "event": "Los 70 de Carmen",
+  "honorees": [
+   "Carmen"
+  ],
+  "question": "¿Qué momento con Carmen no se te olvida?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Lupe",
+    "text": "Ay, pues yo me acuerdo cuando se nos metió el, el tlacuache a la cocina en Navidad. Carmen agarró la escoba y en camisón, eh, lo correteó hasta el patio gritándole que ahí no había cena para él."
+   },
+   {
+    "id": "b",
+    "guest": "Toño",
+    "text": "Mi mamá nunca grita, nunca. Pero una Nochebuena yo estaba poniendo los platos y de repente la veo en pijama, pegando escobazos debajo del fregadero, y un animalito gris salió disparado entre las piernas de mi tío."
+   },
+   {
+    "id": "c",
+    "guest": "Maru",
+    "text": "Yo lo que más recuerdo es su pozole, o sea, cada cumpleaños lo hace y siempre sobra para llevar. El año pasado me fui con dos botes y mi marido se los acabó sin avisarme."
+   },
+   {
+    "id": "d",
+    "guest": "Javier",
+    "text": "Cuando me operaron de la vesícula ella llegó al hospital a las seis de la mañana con un termo de té, y se quedó sentada ahí hasta que desperté. No dijo gran cosa, nada más me agarró la mano."
+   },
+   {
+    "id": "e",
+    "guest": "Nena",
+    "text": "Pues felicidades, Carmelita, que Dios te dé muchos años más, eres una mujer muy noble y muy trabajadora y aquí todos te queremos, este, muchísimo. Un abrazo fuerte."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "why": "a y b: Carmen en pijama corre a escobazos a un animal de la cocina en Nochebuena; no hay señuelo fuerte."
+ },
+ {
+  "id": 2,
+  "lang": "en",
+  "kind": "wedding",
+  "event": "Megan and Tyler's wedding",
+  "honorees": [
+   "Megan",
+   "Tyler"
+  ],
+  "question": "What's a moment with Megan or Tyler that you still think about?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Josh",
+    "text": "So at the rehearsal dinner last night Tyler's dad got up to toast and he, um, he just couldn't get through it. Got to the part about teaching Tyler to ride a bike and totally lost it. Had to sit down."
+   },
+   {
+    "id": "b",
+    "guest": "Carol",
+    "text": "Today during the toasts, right after the salad, I watched Megan's maid of honor start crying halfway through reading off her phone. She was talking about their freshman dorm and her voice just went, you know. Megan got up and held her."
+   },
+   {
+    "id": "c",
+    "guest": "Ben",
+    "text": "Tyler cooks, that's the thing about him. Every Sunday in college he'd make this chili for whoever showed up, and you'd show up, trust me. I still haven't figured out what he put in it."
+   },
+   {
+    "id": "d",
+    "guest": "Priya",
+    "text": "When I had the flu in February, Tyler drove over with a whole pot of soup, chicken and rice, and left it on my porch and texted me from the car. Best soup I've ever had, honestly."
+   },
+   {
+    "id": "e",
+    "guest": "Sam",
+    "text": "Just want to say you two are amazing together, we love you so much, and uh, here's to a long happy life. Congratulations, you guys."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos llantos en dos brindis distintos (padre del novio ayer en el ensayo / dama hoy); dos elogios a la cocina de Tyler (chili en la universidad / sopa en febrero)."
+ },
+ {
+  "id": 3,
+  "lang": "es",
+  "kind": "graduation",
+  "event": "Graduación de Diego",
+  "honorees": [
+   "Diego"
+  ],
+  "question": "Cuéntanos un momento de Diego que te haya marcado.",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Rosa",
+    "text": "Cuando Diego tenía como ocho años se quiso hacer su propio pastel para el día de las madres y, ay no, le puso sal en vez de azúcar. Me lo comí todo, todo, para que no llorara."
+   },
+   {
+    "id": "b",
+    "guest": "Memo",
+    "text": "En la prepa hicimos un pastel para la kermés y Diego lo cargó hasta la escuela, y en el último escalón, pum, se le volteó. Quedó de cara contra el piso. Lo vendimos en vasitos, eh."
+   },
+   {
+    "id": "c",
+    "guest": "Sofía",
+    "text": "Yo me acuerdo del viaje a Oaxaca cuando él iba en secundaria, se perdió en el mercado y lo encontramos comiendo chapulines con una señora que ya hasta lo había adoptado."
+   },
+   {
+    "id": "d",
+    "guest": "Raúl",
+    "text": "El año pasado fuimos a Oaxaca los de la carrera, y Diego se pasó dos días tirado en el hostal con el estómago revuelto, mientras nosotros íbamos a Hierve el Agua. Pobre, nada más nos pedía suero."
+   },
+   {
+    "id": "e",
+    "guest": "Ana",
+    "text": "Perdón que llegue tarde, el periférico estaba imposible, hora y media parada. Pero nada más quería decir que estoy muy orgullosa de ti, primo, te lo ganaste."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos pasteles arruinados de forma distinta (sal de niño / caído en la prepa); dos viajes a Oaxaca en años distintos."
+ },
+ {
+  "id": 4,
+  "lang": "en",
+  "kind": "retirement",
+  "event": "Frank's retirement",
+  "honorees": [
+   "Frank"
+  ],
+  "question": "Tell us about a moment with Frank you won't forget.",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Denise",
+    "text": "The morning the sprinklers went off in accounting, I'll never forget Frank. He didn't run. He took his jacket off and draped it over my monitor and then stood there getting absolutely soaked, saying, well, at least it's Friday."
+   },
+   {
+    "id": "b",
+    "guest": "Marcus",
+    "text": "I was the new guy, like second week, and all of a sudden it's raining inside the building. Everybody's yelling and there's this old guy in a wet shirt calmly wrapping somebody's computer up in his coat. That was my introduction to Frank."
+   },
+   {
+    "id": "c",
+    "guest": "Ellen",
+    "text": "Frank fixes things. When the copier jammed, which was, like, daily, he'd kneel down and talk to it. Come on, sweetheart. And it'd work. Nobody else could do it."
+   },
+   {
+    "id": "d",
+    "guest": "Roy",
+    "text": "He taught my daughter to drive stick in the company parking lot one Saturday. Three hours. She stalled it maybe forty times and he never once raised his voice, he just kept saying again."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "why": "a y b: los rociadores mojan la oficina y Frank tapa una computadora con su saco."
+ },
+ {
+  "id": 5,
+  "lang": "es",
+  "kind": "reunion",
+  "event": "Reunión de la familia Ortega",
+  "honorees": [
+   "Familia Ortega"
+  ],
+  "question": "¿Qué anécdota de la familia te gusta contar?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Paty",
+    "text": "La vez que mi abuelo don Chuy se quedó dormido en la lancha en Chapala y se le fue la caña al agua, y cuando despertó juraba que un pez enorme, enorme, se la había arrancado de las manos."
+   },
+   {
+    "id": "b",
+    "guest": "Beto",
+    "text": "Mi papá siempre presume que peleó con un monstruo en la laguna. La verdad yo iba remando y él estaba roncando con el sombrero en la cara, y nada más oí el chapuzón cuando se le resbaló el palo ese de pescar."
+   },
+   {
+    "id": "c",
+    "guest": "Leti",
+    "text": "En la boda de Karla se fue la luz justo cuando iban a partir el pastel, y mi tía Chela sacó las veladoras del altar que traía en la cajuela. Cortaron el pastel como en velorio, qué risa."
+   },
+   {
+    "id": "d",
+    "guest": "Óscar",
+    "text": "Yo no me olvido de la posada en casa de Beto, se botaron las pastillas por el calentador y nos quedamos a oscuras, y los niños pegándole a la piñata alumbrados con los faros de mi camioneta."
+   },
+   {
+    "id": "e",
+    "guest": "Karla",
+    "text": "Cuando me casé, a media recepción todo negro, ni música ni nada. Y de pronto empiezan a aparecer vasitos con santos y su mecha prendida en las mesas. Con esa lucecita partimos el pastel, y la verdad salieron las fotos más bonitas."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "c",
+    "e"
+   ]
+  ],
+  "why": "a y b: don Chuy pierde la caña dormido; c y e: apagón en la boda de Karla. Señuelo d: otro apagón, en una posada en otra casa."
+ },
+ {
+  "id": 6,
+  "lang": "en",
+  "kind": "holiday",
+  "event": "The Parkers' Christmas party",
+  "honorees": [
+   "The Parkers"
+  ],
+  "question": "What's a family holiday moment you love to retell?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Linda",
+    "text": "Thanksgiving, what, three years ago, Gary insisted on deep frying the turkey and next thing I know there's flames taller than the garage. I'm on the phone with the fire department in my apron."
+   },
+   {
+    "id": "b",
+    "guest": "Kyle",
+    "text": "I was like twelve, sitting inside watching football, and I look out the window and Uncle Gary's running across the driveway with no eyebrows and a big orange fireball behind him. Best Thanksgiving ever."
+   },
+   {
+    "id": "c",
+    "guest": "Nina",
+    "text": "I lived next door back then. I smelled it first, honestly, and then I saw this black smoke, so I grabbed our extinguisher and hopped the fence in my slippers, and there's Gary just hollering at it. That bird looked like a meteorite."
+   },
+   {
+    "id": "d",
+    "guest": "Jess",
+    "text": "Last Christmas Mom forgot the ham in the oven while we were doing presents, and the smoke alarm's screaming, and she just served it anyway, scraped the black stuff off and called it a glaze."
+   },
+   {
+    "id": "e",
+    "guest": "Gary",
+    "text": "I just love having everybody under one roof. That's it, that's my story. Drive safe tonight, the roads are icing up out there, and take some leftovers."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b",
+    "c"
+   ]
+  ],
+  "why": "a, b y c: el pavo frito en llamas de Gary en Thanksgiving. Señuelo d: jamón quemado la Navidad pasada."
+ },
+ {
+  "id": 7,
+  "lang": "es",
+  "kind": "birthday",
+  "event": "Los 40 de Mónica",
+  "honorees": [
+   "Mónica"
+  ],
+  "question": "¿Cuál es tu recuerdo favorito con Mónica?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Gaby",
+    "text": "En su despedida de soltera Moni se subió a cantar a Juan Gabriel arriba de una silla, desafinadísima, y la silla crujía y ella seguía, seguía, hasta que el mesero la bajó."
+   },
+   {
+    "id": "b",
+    "guest": "Iván",
+    "text": "En la fiesta de la oficina, en diciembre, mi compañera Mónica agarró el micrófono del karaoke y no lo soltó como en una hora. Puro Luis Miguel. El jefe ya se quería ir y ella, una más."
+   },
+   {
+    "id": "c",
+    "guest": "Adriana",
+    "text": "Siempre llega tarde, siempre. Te dice ya voy en camino y la oyes con la secadora atrás. Una vez, para mi bautizo de mi niña, llegó cuando ya estaban levantando las mesas."
+   },
+   {
+    "id": "d",
+    "guest": "Pepe",
+    "text": "A mí me dejó plantado en el cine como cuarenta minutos, me dijo que era el tráfico, y luego me confesó que se había quedado dormida con la mascarilla puesta. Así es mi hermana."
+   },
+   {
+    "id": "e",
+    "guest": "Chuy",
+    "text": "Moni, te quiero un montón, eres la mejor amiga que alguien puede tener, ojalá cumplas muchos más y que nunca se te quite esa risa."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos veces cantando (despedida / fiesta de oficina); la costumbre de llegar tarde en dos ocasiones distintas (bautizo / cine)."
+ },
+ {
+  "id": 8,
+  "lang": "en",
+  "kind": "graduation",
+  "event": "Aisha's graduation party",
+  "honorees": [
+   "Aisha"
+  ],
+  "question": "Share a moment with Aisha that shows who she is.",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Devin",
+    "text": "Aisha and me were biking home and she heard this crying from the storm drain, and she lay down flat on the wet street in her nice work clothes and reached in up to her shoulder. Came out with a kitten."
+   },
+   {
+    "id": "b",
+    "guest": "Monique",
+    "text": "My daughter walked in one evening just filthy, black gunk all down her blouse, and I'm about to fuss, and then this tiny little head pops out of her bike helmet. We've had that cat four years now."
+   },
+   {
+    "id": "c",
+    "guest": "Theo",
+    "text": "In organic chem she stayed up with me till like four a.m. the night before the final drawing molecules on a pizza box. I passed. Barely, but I passed."
+   },
+   {
+    "id": "d",
+    "guest": "Hannah",
+    "text": "Junior year she sat on the library floor with me before my statistics midterm and made flashcards out of candy wrappers, and then fell asleep on my backpack around three."
+   },
+   {
+    "id": "e",
+    "guest": "Grandpa Lou",
+    "text": "I'm not much for speeches. I'm just proud of this girl. Her grandmother would've been proud too. That's all I got. So, um, eat something, all of you, there's plenty."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "why": "a y b: Aisha rescata un gatito de una alcantarilla y llega sucia. Señuelo c/d: dos desveladas estudiando para materias distintas."
+ },
+ {
+  "id": 9,
+  "lang": "es",
+  "kind": "retirement",
+  "event": "Jubilación del maestro Ramiro",
+  "honorees": [
+   "Ramiro"
+  ],
+  "question": "¿Qué momento con el maestro Ramiro quieres recordar hoy?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Claudia",
+    "text": "Cuando llevamos al sexto B a Mazamitla y el camión se quedó atascado en el lodo, el maestro se quitó los zapatos, se arremangó el pantalón del traje y se puso a empujar con los papás."
+   },
+   {
+    "id": "b",
+    "guest": "Hugo",
+    "text": "Yo era su alumno. En la excursión a Mazamitla nos bajaron a todos a un lado del camino y vi al profe descalzo, lleno de lodo hasta las rodillas, gritando una, dos, tres. Nunca lo había visto despeinado."
+   },
+   {
+    "id": "c",
+    "guest": "Silvia",
+    "text": "Él me enseñó a no rendirme con los niños difíciles. Siempre decía que ninguno es flojo, que nomás todavía no encontramos por dónde. Eso lo repito yo ahora en mi salón."
+   },
+   {
+    "id": "d",
+    "guest": "Arturo",
+    "text": "En un festival del día del maestro le tocó bailar el jarabe y se le cayó el sombrero tres veces. Acabó bailando con él en la mano, muy digno."
+   },
+   {
+    "id": "e",
+    "guest": "Norma",
+    "text": "En la kermés de primavera del año pasado se aventó una polka conmigo, con todo y sus rodillas, y los muchachos grabándolo. Al otro día llegó caminando chueco."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "why": "a y b: el maestro descalzo empujando el camión en la excursión (comparten 'Mazamitla'). Señuelo d/e: dos bailes en ocasiones distintas."
+ },
+ {
+  "id": 10,
+  "lang": "en",
+  "kind": "birthday",
+  "event": "Dorothy turns 80",
+  "honorees": [
+   "Dorothy"
+  ],
+  "question": "What's your favorite memory of Dorothy?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Pam",
+    "text": "Mom took me to Chicago in nineteen eighty something, just the two of us, and we rode the elevator up the Sears Tower and she kept her eyes shut the entire way. Then bought me a snow globe."
+   },
+   {
+    "id": "b",
+    "guest": "Tyler",
+    "text": "Grandma and I did Chicago the summer before last. She was in the wheelchair by then but she made me push her all along the lake to find a hot dog stand she swore was still there. It wasn't."
+   },
+   {
+    "id": "c",
+    "guest": "Ron",
+    "text": "Her pie crust. I've been married to her daughter thirty years and I still can't get anybody else's pie down. Last Easter she made rhubarb and I ate half of it standing up."
+   },
+   {
+    "id": "d",
+    "guest": "Becky",
+    "text": "When I was nine she let me help make an apple pie and I dropped the whole bowl of apples on the floor. She said five second rule, honey, rinsed them off, and baked it for the church supper."
+   },
+   {
+    "id": "e",
+    "guest": "Walt",
+    "text": "Dot's been the best neighbor a fella could ask for. Always waves, always asks about my hip. Happy birthday, kiddo. Eighty looks good on you, I mean it."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos viajes a Chicago en décadas distintas; dos relatos sobre sus pays (ruibarbo en Pascua / manzana de niña)."
+ },
+ {
+  "id": 11,
+  "lang": "es",
+  "kind": "wedding",
+  "event": "Boda de Fernanda y Luis",
+  "honorees": [
+   "Fernanda",
+   "Luis"
+  ],
+  "question": "¿Qué momento con los novios te hizo saber que iban en serio?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Mariana",
+    "text": "Fer me marcó llorando de la emoción porque Luis le había llevado serenata por su cumpleaños, con trío y toda la cosa, y los vecinos aventándoles agua desde el segundo piso."
+   },
+   {
+    "id": "b",
+    "guest": "Rodrigo",
+    "text": "Yo acompañé a Luis cuando le llevó mariachi a pedirle perdón, después de que se le olvidó el aniversario. Ella ni se asomó. Salió su papá en calzones a decirnos que ya estaba dormida."
+   },
+   {
+    "id": "c",
+    "guest": "Elena",
+    "text": "Para mí fue cuando mi hija se rompió el tobillo y este muchacho la cargó tres pisos, sin elevador, y todavía regresó por la bolsa del mandado. Dije, este sí se queda."
+   },
+   {
+    "id": "d",
+    "guest": "Paco",
+    "text": "En el Nevado, cuando fuimos a acampar, Fernanda se torció el pie y Luis la bajó de caballito como dos kilómetros, sudando, y todavía contando chistes malos para que ella no se enojara."
+   },
+   {
+    "id": "e",
+    "guest": "Tere",
+    "text": "Que sean muy felices, que se tengan mucha paciencia y que nunca se duerman enojados, ese es mi consejo de abuela. Y que me den bisnietos, si se puede, no tarden."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos serenatas (cumpleaños con trío / disculpa con mariachi); dos veces cargando a Fernanda lesionada (escaleras con tobillo roto / montaña)."
+ },
+ {
+  "id": 12,
+  "lang": "en",
+  "kind": "reunion",
+  "event": "Lincoln High twenty-year reunion",
+  "honorees": [
+   "Class of 2006"
+  ],
+  "question": "What's the high school moment you still laugh about?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Trish",
+    "text": "Junior prom, the power went out right in the middle of the slow song, and Mr. Delgado stood on a chair and started singing it himself. Badly. Everybody kept dancing."
+   },
+   {
+    "id": "b",
+    "guest": "Andre",
+    "text": "Our senior year play, the lights died during the second act and we finished the whole thing with the parents holding up their flip phones. I was the ghost, so honestly it helped."
+   },
+   {
+    "id": "c",
+    "guest": "Kristen",
+    "text": "Somebody let a chicken loose in the cafeteria, fall of sophomore year, and Coach Burns dove for it and took out the entire salad bar."
+   },
+   {
+    "id": "d",
+    "guest": "Mike",
+    "text": "The goat. Last week of senior year there's a goat in the library, just eating the card catalog, and the librarian's trying to lure it out with her own sandwich."
+   },
+   {
+    "id": "e",
+    "guest": "Jenna",
+    "text": "Honestly it's just so good to see all your faces. I sat in traffic on the interstate for an hour and it was totally worth it."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos apagones (baile de penúltimo año / obra de último año); dos animales sueltos (gallina en cafetería / cabra en biblioteca)."
+ },
+ {
+  "id": 13,
+  "lang": "es",
+  "kind": "holiday",
+  "event": "Posada de la colonia",
+  "honorees": [
+   "Los vecinos"
+  ],
+  "question": "¿Qué recuerdo de los vecinos te saca una sonrisa?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Yolanda",
+    "text": "Cuando nació mi nieta a medianoche, bueno, nació en el coche, porque don Efraín nos llevaba en su carro de sitio y no alcanzamos a llegar. El pobre señor blanco, blanco, sin soltar el volante."
+   },
+   {
+    "id": "b",
+    "guest": "Efraín",
+    "text": "Yo he tenido de todo en el taxi, pero una vez, eh, una muchacha de aquí de la cuadra dio a luz en mi asiento de atrás, ahí frente a la gasolinera. No le cobré, y los asientos nunca quedaron igual."
+   },
+   {
+    "id": "c",
+    "guest": "Lalo",
+    "text": "Lo de la fuga de gas. Doña Yolanda tocó puerta por puerta en bata a las tres de la mañana y todos salimos a la banqueta con las mascotas."
+   },
+   {
+    "id": "d",
+    "guest": "Irma",
+    "text": "Yo me acuerdo de la inundación, que sacamos agua con cubetas entre todos hasta que amaneció y luego Lalo hizo chilaquiles para la calle entera."
+   },
+   {
+    "id": "e",
+    "guest": "Güero",
+    "text": "Pues nada, que qué bonito que se sigan haciendo las posadas, que no se pierda la costumbre y que traigan ponche. Feliz Navidad a todos, de veras."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "why": "a y b: el parto en el taxi de don Efraín."
+ },
+ {
+  "id": 14,
+  "lang": "en",
+  "kind": "birthday",
+  "event": "Kevin's 30th",
+  "honorees": [
+   "Kevin"
+  ],
+  "question": "Tell us a Kevin story.",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Luis",
+    "text": "We're out on the lake and Kev stands up in the kayak to take a selfie, which, you know, don't. Over he goes, and he comes up holding the phone over his head like the Statue of Liberty."
+   },
+   {
+    "id": "b",
+    "guest": "Amber",
+    "text": "My brother has exactly one athletic talent. He fell out of a kayak and somehow his arm stayed completely dry. Phone was fine. His sunglasses and one sandal are still down there."
+   },
+   {
+    "id": "c",
+    "guest": "Nate",
+    "text": "At the company picnic he went into the pool fully clothed to grab a toddler's stuffed rabbit. Didn't even think about it. His wallet was drying on the grill cover all afternoon."
+   },
+   {
+    "id": "d",
+    "guest": "Shelly",
+    "text": "When he was six he walked straight into the neighbor's koi pond because he wanted to shake hands with a fish. I have the picture, and it's going up tonight."
+   },
+   {
+    "id": "e",
+    "guest": "Omar",
+    "text": "Kevin's the most loyal dude I know, no story, just facts. Happy thirty, man. Glad I get to be around for this one, and, uh, the next thirty too. Love you, brother, you know that."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "why": "a y b: caída del kayak con el teléfono en alto (comparten 'kayak'). Señuelos: otras dos mojadas (alberca / estanque)."
+ },
+ {
+  "id": 15,
+  "lang": "es",
+  "kind": "birthday",
+  "event": "XV años de Valeria",
+  "honorees": [
+   "Valeria"
+  ],
+  "question": "¿Qué momento con Valeria guardas con cariño?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Karina",
+    "text": "En su primer festival de kínder salió de abejita y se quedó parada llorando a media canción, hasta que su papá se subió y bailó con ella con las antenas puestas."
+   },
+   {
+    "id": "b",
+    "guest": "Don Beni",
+    "text": "Mi nieta, cuando hizo la primaria, en la clausura, le tocaba decir la poesía y se le olvidó. Se soltó llorando. Yo desde atrás le grité el primer verso y se la aventó completita."
+   },
+   {
+    "id": "c",
+    "guest": "Ximena",
+    "text": "Vale y yo nos fuimos de campamento con las scouts y se la pasó toda la noche convencida de que había un oso, y era la señora de al lado roncando."
+   },
+   {
+    "id": "d",
+    "guest": "Fabián",
+    "text": "Mi prima cocina bien raro, una vez me hizo hot cakes con chile en polvo y me los tuve que comer porque me estaba viendo fijamente."
+   },
+   {
+    "id": "e",
+    "guest": "Lorena",
+    "text": "Ay mi niña, ya tan grande, nada más quiero decirte que te quiero mucho y que Dios te acompañe siempre. Disfruta mucho tu noche, te ves preciosa."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelo: dos llantos en escena en eventos distintos (kínder de abejita / clausura de primaria con poesía)."
+ },
+ {
+  "id": 16,
+  "lang": "en",
+  "kind": "wedding",
+  "event": "Rachel and Dan's wedding",
+  "honorees": [
+   "Rachel",
+   "Dan"
+  ],
+  "question": "What moment with the couple do you want them to remember?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Megan",
+    "text": "The night he proposed, she called me from a gas station bathroom whispering, because he'd done it in the car with a flat tire and no ring box, just the ring in a sock."
+   },
+   {
+    "id": "b",
+    "guest": "Carl",
+    "text": "I'm the tow truck guy. Well, I'm also her cousin. I pull up on Route 9 and there's this fella kneeling on the shoulder in the dirt by a blown tire, and she's crying. I waited in the cab."
+   },
+   {
+    "id": "c",
+    "guest": "Sheila",
+    "text": "When Dan first came to dinner, our dog ate his entire shoe. One shoe. He drove home in my husband's rubber things from the garden and never complained."
+   },
+   {
+    "id": "d",
+    "guest": "Paul",
+    "text": "I still have those clogs, well, I got them back a week later, cleaned. First time that boy came over for pot roast and he left wearing my green garden shoes because Biscuit had chewed up his loafer."
+   },
+   {
+    "id": "e",
+    "guest": "Ivy",
+    "text": "Rachel moved apartments in August and Dan carried her couch up four flights and then got stuck with it in the stairwell for an hour. We fed him pizza over the banister."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "c",
+    "d"
+   ]
+  ],
+  "why": "a y b: propuesta junto a la llanta ponchada; c y d: el perro se come el zapato en la primera cena."
+ },
+ {
+  "id": 17,
+  "lang": "es",
+  "kind": "retirement",
+  "event": "Despedida de la enfermera Graciela",
+  "honorees": [
+   "Graciela"
+  ],
+  "question": "¿Qué momento con Graciela no vas a olvidar?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Dra. Irene",
+    "text": "En la pandemia, una noche de abril, Chela le puso el celular en la oreja a un señor intubado para que sus hijas se despidieran, y ella le sostuvo la mano hasta el final."
+   },
+   {
+    "id": "b",
+    "guest": "Marcos",
+    "text": "A mi mamá la atendió Graciela hace dos años. Mi mamá ya no quería comer, y ella le peinaba el cabello y le cantaba boleros bajito. Salió caminando del hospital, gracias a Dios."
+   },
+   {
+    "id": "c",
+    "guest": "Nayeli",
+    "text": "Mi primer turno me desmayé viendo una curación. Desperté y ella con un jugo de guayaba diciéndome, mija, a todas nos pasa, pero tú te caíste muy bonito."
+   },
+   {
+    "id": "d",
+    "guest": "Ernesto",
+    "text": "Yo soy camillero, y a mí me pasó que me desmayé cuando me sacaron sangre para el chequeo anual. Graciela me regañó porque no había desayunado y me dio media torta de su lonchera."
+   },
+   {
+    "id": "e",
+    "guest": "Rubén",
+    "text": "Perdón, casi no llego, había un choque en la avenida y todo parado. Chela, que disfrutes tu descanso, te lo mereces más que nadie. Aquí te vamos a extrañar."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos desmayos de personas distintas en ocasiones distintas; dos pacientes distintos a los que acompañó (uno muere, la otra sale caminando)."
+ },
+ {
+  "id": 18,
+  "lang": "en",
+  "kind": "holiday",
+  "event": "Fourth of July at the Millers",
+  "honorees": [
+   "The Millers"
+  ],
+  "question": "What's a Miller family moment you always bring up?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Cody",
+    "text": "Dad's lighting the big one and the tube tips over, and it shoots sideways right under the picnic table, and Aunt Jo, who has a bad hip, clears that bench like an Olympic hurdler."
+   },
+   {
+    "id": "b",
+    "guest": "Jo",
+    "text": "People say I can't move. Well. You put something hissing and spitting green sparks between my ankles and see. I was over the seat before I knew it, plate of potato salad and all."
+   },
+   {
+    "id": "c",
+    "guest": "Brett",
+    "text": "One year the dog stole an entire rack of ribs off the counter and took it under the porch, and Grandpa crawled in after him, and they just sort of negotiated."
+   },
+   {
+    "id": "d",
+    "guest": "Lacey",
+    "text": "Two summers back it rained so hard we did sparklers in the garage with the door up, and Mom made s'mores over a candle. It was really nice and quiet, actually."
+   },
+   {
+    "id": "e",
+    "guest": "Stan",
+    "text": "The Millers have fed me every July for twelve years and never asked me to bring a thing. Good people. God bless. Happy Fourth, everybody."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "why": "a y b: el cohete se voltea bajo la mesa y la tía Jo salta."
+ },
+ {
+  "id": 19,
+  "lang": "es",
+  "kind": "birthday",
+  "event": "Los 60 de Alberto",
+  "honorees": [
+   "Alberto"
+  ],
+  "question": "¿Qué historia de Alberto tienes que contar?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Susana",
+    "text": "Mi marido dijo que él arreglaba la fuga del baño, que para qué pagar plomero. A la media hora estaba la sala como alberca y él abrazando el tubo, gritándome que dónde estaba la llave de paso."
+   },
+   {
+    "id": "b",
+    "guest": "Vecino Ramón",
+    "text": "Un sábado me tocan el timbre y es la hija de Beto, descalza, que si tengo una llave para cerrar el agua. Entro y lo veo empapado, tapando un chorro con una toalla, muy serio, diciendo que todo estaba controlado."
+   },
+   {
+    "id": "c",
+    "guest": "Kike",
+    "text": "Mi papá intentó colgar la tele él solo y se vino con todo y un pedazo de pared. Le puso un cuadro encima al hoyo y ahí sigue."
+   },
+   {
+    "id": "d",
+    "guest": "Martha",
+    "text": "En la oficina una vez quiso arreglar el garrafón, el dispensador, y nos dejó el pasillo inundado. El licenciado se resbaló y Alberto juraba que ya venía así."
+   },
+   {
+    "id": "e",
+    "guest": "Julio",
+    "text": "Compadre, felicidades, que sigas cumpliendo, y que ya invites las carnitas que me debes desde la final. Un abrazo enorme de parte mía y de toda la familia, hermano."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "why": "a y b: la fuga en casa que Alberto intenta arreglar. Señuelos: otra compostura fallida (tele) y otra inundación (oficina)."
+ },
+ {
+  "id": 20,
+  "lang": "en",
+  "kind": "retirement",
+  "event": "Captain Harris retires",
+  "honorees": [
+   "Harris"
+  ],
+  "question": "What's a moment on the job with Harris that stayed with you?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Vince",
+    "text": "The warehouse fire on Dock Street, I got turned around in the smoke and it was Harris's hand that grabbed my collar. He didn't say one word about it after, just handed me a coffee."
+   },
+   {
+    "id": "b",
+    "guest": "Rosa",
+    "text": "My apartment on Elm burned in oh nine. The captain went back in and came out with my mother's photo album inside his coat. I still can't talk about it without, um, without getting choked up."
+   },
+   {
+    "id": "c",
+    "guest": "Lenny",
+    "text": "Harris makes lasagna on Christmas shifts. Every year. Three pans. You trade for that shift, you don't get out of it. And honestly it's the only reason half of us still show up smiling."
+   },
+   {
+    "id": "d",
+    "guest": "Tasha",
+    "text": "My probie year he taught me to make his gumbo at the station, and we got a call halfway through, and came back to a pot you could've patched a roof with."
+   },
+   {
+    "id": "e",
+    "guest": "Chief Moreno",
+    "text": "Thirty-one years of showing up. The department is better for it. On behalf of everyone, thank you, Captain. You've earned every quiet morning ahead of you, sir."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos rescates en incendios distintos (bodega de Dock Street / departamento en Elm en 2009); dos relatos de su cocina (lasaña / gumbo)."
+ },
+ {
+  "id": 21,
+  "lang": "es",
+  "kind": "reunion",
+  "event": "Reunión de la generación de Medicina",
+  "honorees": [
+   "La generación"
+  ],
+  "question": "¿Qué momento de la carrera sigues contando?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Laura",
+    "text": "En el examen de anatomía el doctor Saavedra se quedó dormido en su escritorio, roncando, y nadie se atrevía a entregar. Estuvimos ahí como dos horas de más hasta que sonó su celular."
+   },
+   {
+    "id": "b",
+    "guest": "Gerardo",
+    "text": "Yo fui el valiente. Bueno, el que le marcó. Teníamos ya horas de terminado el práctico y el maestro cabeceando, así que pedí su número y le hablé desde el fondo. Brincó, y se le volaron los lentes."
+   },
+   {
+    "id": "c",
+    "guest": "Pilar",
+    "text": "No se me olvida el tono de la Macarena sonando a todo volumen en pleno silencio, y el viejito despertando asustado, diciendo que él nada más estaba meditando. Y todos con la hoja en la mano desde hacía rato."
+   },
+   {
+    "id": "d",
+    "guest": "Santiago",
+    "text": "A mí en fisiología me sonó la alarma en pleno examen final y la doctora me quitó la hoja. Tuve que presentar extraordinario en julio."
+   },
+   {
+    "id": "e",
+    "guest": "Rocío",
+    "text": "Ay, yo los extrañaba tanto, qué gusto verlos, aunque ya todos estén canosos. Salud por los que no pudieron venir. Que no pasen otros veinte años, por favor."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b",
+    "c"
+   ]
+  ],
+  "why": "a, b y c: el profesor dormido en el examen hasta que suena su celular. Señuelo d: otra alarma en otro examen."
+ },
+ {
+  "id": 22,
+  "lang": "en",
+  "kind": "graduation",
+  "event": "Marcus finishes nursing school",
+  "honorees": [
+   "Marcus"
+  ],
+  "question": "When did you know Marcus was going to make it?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Tonya",
+    "text": "We were at the Red Lobster for my birthday and a man at the next booth started choking, and my son was up before anybody, did the thrusts, and then sat back down and finished his biscuit."
+   },
+   {
+    "id": "b",
+    "guest": "Reggie",
+    "text": "At the ballgame last spring a lady went down on the bleachers, heat or something, and Marc had her feet up and somebody's umbrella over her before the medics even found our section."
+   },
+   {
+    "id": "c",
+    "guest": "Angela",
+    "text": "I'd say it was the night he called me at midnight to say he'd failed pharmacology, and then the next morning he was already at the library with a new schedule taped to the table."
+   },
+   {
+    "id": "d",
+    "guest": "Jordan",
+    "text": "Fall semester he flunked a clinical check-off, the IV one, and practiced on a grapefruit and a bunch of straws in our kitchen for like a week straight. Retook it and nailed it."
+   },
+   {
+    "id": "e",
+    "guest": "Aunt Bea",
+    "text": "Baby, I knew when you were born. I prayed over you and here you are. That's my whole speech. Now somebody bring me a plate before that cake is gone."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos auxilios médicos distintos (atragantado en restaurante / desmayo en estadio); dos reprobadas superadas (farmacología / práctica de sueros)."
+ },
+ {
+  "id": 23,
+  "lang": "es",
+  "kind": "wedding",
+  "event": "Boda de Daniela y Andrés",
+  "honorees": [
+   "Daniela",
+   "Andrés"
+  ],
+  "question": "Cuéntanos algo que solo tú viste de los novios.",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Vero",
+    "text": "Hoy en la mañana, mientras peinaban a Dani, se metió el perico de mi mamá al cuarto y se le paró en el velo. La estilista gritando y Daniela muerta de risa, con los tubos puestos."
+   },
+   {
+    "id": "b",
+    "guest": "Mamá Chayo",
+    "text": "Ay, mi perico, Pancho. Se me escapó de la jaula antes de la ceremonia y fue a dar a la cabeza de la novia. Le dejó un hoyito al tul, y lo tapé con un prendedor de mi madre."
+   },
+   {
+    "id": "c",
+    "guest": "Tomás",
+    "text": "Andrés y yo nos quedamos tirados en la carretera a Tapalpa hace como tres años, y él se puso a hablarle a Daniela una hora para que no se preocupara, hasta que se le acabó la pila."
+   },
+   {
+    "id": "d",
+    "guest": "Lety",
+    "text": "El mes pasado íbamos a Tapalpa a ver el lugar y Andrés vomitó dos veces por las curvas. Dani le sobaba la espalda y le decía, mi vida, ya casi, ya casi."
+   },
+   {
+    "id": "e",
+    "guest": "Sergio",
+    "text": "Yo nomás deseo que les vaya muy bien, que tengan una casa llena y que sigan así de enamorados. Cuentan conmigo para lo que se ofrezca, de veras."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "why": "a y b: el perico en el velo (comparten 'perico'). Señuelo c/d: dos viajes a Tapalpa en fechas distintas."
+ },
+ {
+  "id": 24,
+  "lang": "en",
+  "kind": "birthday",
+  "event": "Sophie turns ten",
+  "honorees": [
+   "Sophie"
+  ],
+  "question": "What's something Sophie did that you'll never forget?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Dad",
+    "text": "She was about four, and I'm on a work video call, very serious, and she marches in wearing nothing but rain boots and a tiara and announces to my boss that the toilet is now a fish's house."
+   },
+   {
+    "id": "b",
+    "guest": "Mrs. Patel",
+    "text": "I was that boss, actually. We're going over budget numbers and this tiny queen in galoshes appears, and informs us that a goldfish has moved into the potty. We did not get back to the budget."
+   },
+   {
+    "id": "c",
+    "guest": "Mom",
+    "text": "I came home to my husband fishing Bubbles out of the toilet with a soup ladle, his meeting still going on the laptop, and my daughter in her rain boots crying because Bubbles wanted a bigger bathtub."
+   },
+   {
+    "id": "d",
+    "guest": "Uncle Ray",
+    "text": "At my wedding she was flower girl and sat down halfway up the aisle and ate the petals. Just ate them, one at a time, looking right at me."
+   },
+   {
+    "id": "e",
+    "guest": "Grandma June",
+    "text": "Last winter she wore her tiara and snow boots to church and told the pastor his sermon was a little long. He agreed with her."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b",
+    "c"
+   ]
+  ],
+  "why": "a, b y c: el pez en el escusado durante la videollamada. Señuelo e: tiara y botas en otra ocasión."
+ },
+ {
+  "id": 25,
+  "lang": "es",
+  "kind": "holiday",
+  "event": "Cena de fin de año en casa de los Ríos",
+  "honorees": [
+   "La familia Ríos"
+  ],
+  "question": "¿Qué recuerdo de estas cenas te hace reír?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Chava",
+    "text": "El año de la pandemia hicimos la cena por videollamada y mi abuela se pasó toda la noche con un filtro de gato sin saber, dando su bendición muy solemne con bigotes."
+   },
+   {
+    "id": "b",
+    "guest": "Mayra",
+    "text": "El Año Nuevo pasado mi tío Pancho quiso hacer el bacalao y no lo desaló. Nos acabamos como seis jarras de agua de jamaica y nadie quiso decirle."
+   },
+   {
+    "id": "c",
+    "guest": "Ulises",
+    "text": "A mí me tocó la Navidad en que la pierna se quedó cruda en medio porque Pancho metió mal el horno, y terminamos cenando quesadillas a la una de la mañana."
+   },
+   {
+    "id": "d",
+    "guest": "Dulce",
+    "text": "Cuando dieron las doce hace dos años, mi mamá salió con las maletas a darle la vuelta a la cuadra y la corretearon los perros del señor de la esquina."
+   },
+   {
+    "id": "e",
+    "guest": "Beatriz",
+    "text": "Este año salí a la calle con mi maleta a las doce para viajar mucho, y se le zafó una rueda, y ahí me tienen arrastrándola. Creo que voy a viajar pero poquito."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos platillos arruinados de distinta forma (bacalao salado / pierna cruda); dos vueltas con maleta en años distintos con percances distintos."
+ },
+ {
+  "id": 26,
+  "lang": "en",
+  "kind": "reunion",
+  "event": "The Nguyen cousins reunion",
+  "honorees": [
+   "The Nguyen family"
+  ],
+  "question": "What's a cousin memory you want the kids to hear?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Linh",
+    "text": "We were supposed to be napping and we built a zip line out of Grandma's clothesline, and Peter went first, and the whole pole came out of the ground with him. Her good sheets in the mud."
+   },
+   {
+    "id": "b",
+    "guest": "Peter",
+    "text": "I broke my wrist being a test pilot. Nobody mentions that. All anyone talked about was the laundry, and Ba chasing Linh around the yard with one slipper while I'm lying there holding my arm."
+   },
+   {
+    "id": "c",
+    "guest": "Amy",
+    "text": "The summer we sold lemonade and forgot the sugar, and Uncle Minh paid five dollars a cup and drank three of them with a totally straight face."
+   },
+   {
+    "id": "d",
+    "guest": "David",
+    "text": "I fell out of the mango, no, the fig tree at the old house and cracked my collarbone, and Amy tried to fix it with a bag of frozen peas."
+   },
+   {
+    "id": "e",
+    "guest": "Vivian",
+    "text": "I married into this family and I just want to say you people are loud and I love every one of you. Thank you for feeding me."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "why": "a y b: la tirolesa en el tendedero. Señuelo d: otra fractura en otra travesura."
+ },
+ {
+  "id": 27,
+  "lang": "es",
+  "kind": "birthday",
+  "event": "Los 50 de Rogelio",
+  "honorees": [
+   "Rogelio"
+  ],
+  "question": "¿Qué momento con Roger te acuerdas perfecto?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Nacho",
+    "text": "El día que el Atlas quedó campeón, Roger se aventó a la fuente de la glorieta con todo y cartera, y salió abrazando a un policía que no sabía ni qué hacer."
+   },
+   {
+    "id": "b",
+    "guest": "Elisa",
+    "text": "Mi papá llegó esa noche del campeonato escurriendo, sin un zapato, con los billetes pegados uno con otro, y los puso a secar en el comal. En el comal, de veras."
+   },
+   {
+    "id": "c",
+    "guest": "Fer",
+    "text": "Cuando me enseñó a manejar en su Tsuru me hizo estacionarme como cuarenta veces entre dos botes de basura, y al final los dos botes quedaron planos."
+   },
+   {
+    "id": "d",
+    "guest": "Güicho",
+    "text": "Ese día nadie me cree. Era mi primer carro, se apagó en la subida, Roger se bajó muy machito a empujar, y en vez de avanzar se nos vino pa atrás, derechito a la señora de la esquina, la de los vasitos con mayonesa. Yo adentro pisando el freno que no había."
+   },
+   {
+    "id": "e",
+    "guest": "Sandra",
+    "text": "La señora de los elotes todavía me lo recuerda, eh. Mi hermano Roger se quedó parado a media calle, con las manos estiradas, viendo cómo el cochecito de Güicho se iba solo de reversa contra su puesto. Acabó pagándole todo, hasta la olla."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ],
+   [
+    "d",
+    "e"
+   ]
+  ],
+  "why": "a y b: la noche del campeonato, empapado; d y e: el coche de Güicho se va de reversa contra el puesto de elotes. Señuelo c: otro percance con un coche."
+ },
+ {
+  "id": 28,
+  "lang": "en",
+  "kind": "wedding",
+  "event": "Claire and Nick's wedding",
+  "honorees": [
+   "Claire",
+   "Nick"
+  ],
+  "question": "What's your favorite memory of the couple?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Beth",
+    "text": "Our road trip to Nashville, spring of twenty two, Claire sang the same Dolly song for, I swear, two hundred miles, and Nick just kept turning it up."
+   },
+   {
+    "id": "b",
+    "guest": "Omar",
+    "text": "I was in Nashville with them this past October for his cousin's thing, and it poured, and they shared one of those gas station ponchos with both their heads through the hole."
+   },
+   {
+    "id": "c",
+    "guest": "Diane",
+    "text": "When Nick's grandpa was in hospice, Claire went every Wednesday and lost to him at gin rummy. On purpose, I think. He kept a tally on the napkin."
+   },
+   {
+    "id": "d",
+    "guest": "Freddy",
+    "text": "Game night at their place, Claire beat me at rummy eleven times in a row and Nick made her a crown out of the cereal box. She wore it to get the pizza."
+   },
+   {
+    "id": "e",
+    "guest": "Gwen",
+    "text": "I'm so happy for you both. Truly. Parking was a nightmare but I'd circle that lot all night for you two. Wishing you a whole lifetime of the good stuff."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos viajes a Nashville en fechas distintas; dos partidas de rummy (con el abuelo en el hospicio / noche de juegos)."
+ },
+ {
+  "id": 29,
+  "lang": "es",
+  "kind": "graduation",
+  "event": "Titulación de Paola",
+  "honorees": [
+   "Paola"
+  ],
+  "question": "¿Qué momento de Paola durante la carrera te tocó vivir?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Jimena",
+    "text": "La noche antes de entregar la maqueta, el gato de la casera se acostó encima del edificio principal y lo aplastó. Pao no dijo nada, se quedó viéndolo un rato largo, y luego sacó el pegamento."
+   },
+   {
+    "id": "b",
+    "guest": "Alex",
+    "text": "Me habló como a las dos de la mañana que si tenía cartón batería. Cuando llegué estaba reconstruyendo la torre, con pelos por todos lados, y el culpable durmiendo muy a gusto en el sillón."
+   },
+   {
+    "id": "c",
+    "guest": "Don Luis",
+    "text": "Mi hija dejó su primera maqueta arriba del coche y arrancó. Me marcó llorando desde López Mateos, que andaban los arbolitos regados por toda la avenida."
+   },
+   {
+    "id": "d",
+    "guest": "Caro",
+    "text": "En su defensa de tesis se le trabó la computadora y explicó todo dibujando en el pizarrón, como quince minutos, y el sinodal más gruñón terminó aplaudiendo."
+   },
+   {
+    "id": "e",
+    "guest": "Tía Meche",
+    "text": "Nada más decirte, mi reina, que esta familia está que no cabe de orgullo, eres la primera arquitecta y te vamos a encargar la cochera."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "why": "a y b: el gato aplasta la maqueta y ella la rehace de madrugada. Señuelo c: otra maqueta destruida de otra forma."
+ },
+ {
+  "id": 30,
+  "lang": "en",
+  "kind": "retirement",
+  "event": "Mrs. Coleman retires",
+  "honorees": [
+   "Coleman"
+  ],
+  "question": "What's a moment with Mrs. Coleman you carry with you?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Darius",
+    "text": "Third grade, I wet my pants and I'm just frozen. She knocks her own water jug right into my lap, says oh my goodness how clumsy of me, and sends me to the nurse. Nobody ever knew."
+   },
+   {
+    "id": "b",
+    "guest": "Principal Webb",
+    "text": "I walked past her room once and saw her deliberately, and I mean deliberately, tip a full bottle onto a little boy. I was about to write her up until she gave me this look over his head."
+   },
+   {
+    "id": "c",
+    "guest": "Kayla",
+    "text": "She kept granola bars in her bottom drawer and never made a thing of it. I'd come back from recess and there'd be one inside my desk."
+   },
+   {
+    "id": "d",
+    "guest": "Ms. Ortiz",
+    "text": "At the staff luncheon she spilled an entire pitcher of sweet tea on the superintendent, total accident, and then tried to dry his tie in the microwave."
+   },
+   {
+    "id": "e",
+    "guest": "Jamal",
+    "text": "She taught me cursive when everybody said don't bother. I still sign my checks the way she showed me. Thank you, ma'am. Every single one."
+   }
+  ],
+  "groups": [
+   [
+    "a",
+    "b"
+   ]
+  ],
+  "why": "a y b: la maestra le echa agua a un niño para disimular el accidente. Señuelo d: otro derrame, accidental, sobre el superintendente."
+ },
+ {
+  "id": 31,
+  "lang": "es",
+  "kind": "birthday",
+  "event": "Los 90 de la abuela Lola",
+  "honorees": [
+   "Lola"
+  ],
+  "question": "¿Qué recuerdo de la abuela Lola quieres regalarle hoy?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Héctor",
+    "text": "Cuando yo tenía calentura, de chiquito, en la casa de Tepa, me ponía rodajas de papa en la frente y me contaba la del conejo en la luna hasta que me dormía."
+   },
+   {
+    "id": "b",
+    "guest": "Yazmín",
+    "text": "Cuando me dio varicela me encerró con ella una semana en su cuarto de Guadalajara y me enseñó a tejer. Me salió una bufanda chueca que todavía guarda."
+   },
+   {
+    "id": "c",
+    "guest": "Rafa",
+    "text": "Su mole. En mi primera comunión se levantó a las cuatro a molerlo en metate, porque dijo que en licuadora no sabe. Y le quedó, uf, como ninguno, todavía me acuerdo del olor."
+   },
+   {
+    "id": "d",
+    "guest": "Conchita",
+    "text": "Para la boda de mi hermana, mamá hizo mole para doscientos y se le pegó la mitad de la cazuela. Mandó a todos al patio, lloró cinco minutos y lo rescató con chocolate."
+   },
+   {
+    "id": "e",
+    "guest": "Bisnieto Leo",
+    "text": "Mi bisa me da dulces a escondidas de mi mamá y hace como que no oye cuando le reclaman, pero sí oye, yo sé que sí oye."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos cuidados en dos enfermedades y casas distintas (calentura en Tepa / varicela en Guadalajara); dos moles en fiestas distintas."
+ },
+ {
+  "id": 32,
+  "lang": "en",
+  "kind": "holiday",
+  "event": "Office holiday party",
+  "honorees": [
+   "The team"
+  ],
+  "question": "What's a moment with this team you won't forget?",
+  "stories": [
+   {
+    "id": "a",
+    "guest": "Priya",
+    "text": "Launch night in March, the server room AC died and Glen showed up in pajama pants with three box fans from his own house, and we shipped at like five in the morning."
+   },
+   {
+    "id": "b",
+    "guest": "Sean",
+    "text": "The August heat wave, when the whole floor lost cooling, and Nadia filled the break room sink with ice and we took turns sticking our forearms in it during standup."
+   },
+   {
+    "id": "c",
+    "guest": "Nadia",
+    "text": "Glen brought donuts the day after my dog died and didn't say why, just left the maple one on my keyboard. He remembered I like maple."
+   },
+   {
+    "id": "d",
+    "guest": "Hector",
+    "text": "When we lost the Brightway account, Glen bought everyone tacos and made us each say one dumb thing we'd learned. Mine was never demo on hotel wifi."
+   },
+   {
+    "id": "e",
+    "guest": "Molly",
+    "text": "I've only been here two months, so, um, mostly I just remember everybody being really nice about showing me where stuff is. Happy holidays. I'm excited for next year."
+   }
+  ],
+  "groups": [],
+  "why": "Señuelos: dos fallas de aire acondicionado distintas (noche de lanzamiento en marzo / ola de calor en agosto); dos gestos de Glen con comida en ocasiones distintas."
+ }
+]

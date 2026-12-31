@@ -2,11 +2,11 @@ import unittest
 
 from forget_me_knot.audio import RATE, cut, level, read_wav, seconds, silence, write_wav
 from forget_me_knot.editor import cut_episode, sentences
-from forget_me_knot.interview import MAX_TAKES, next_question, own_words, read_answer
-from forget_me_knot.knots import find_knots, loose_threads
+from forget_me_knot.interview import MAX_TAKES, next_question, read_answer
+from forget_me_knot.knots import checked_moments, find_knots, loose_threads
 from forget_me_knot.models import Event, Story, Take, Word
 from forget_me_knot.phrases import join_names, opening_question
-from forget_me_knot.text import same_word, stem
+from forget_me_knot.text import own_words, same_word, stem
 
 
 def story(sid, guest, text, approved=True, pace=0.4):
@@ -23,6 +23,51 @@ def event(*stories, lang="es", honorees=("Ana", "Luis"), kind="wedding"):
 TRIP_A = "Fuimos todos a la playa de Mazunte en camión. Ana olvidó las maletas y nos dio un ataque de risa."
 TRIP_B = "Yo manejaba de noche. Cuando por fin llegamos a Mazunte llovía muchísimo y Luis cantaba."
 DANCE = "En la prepa bailaban danzón. El maestro Ernesto les puso diez y casi lloran."
+
+
+CAKE_A = "La abuela sopló las velas y el betún agarró fuego. Nadie se movió. Dijo que era de chocolate ahumado."
+CAKE_B = "Yo sólo vi llamas en la mesa. Llegué corriendo con la cubeta y ella ya estaba partiendo rebanadas."
+
+
+class SameMoment(unittest.TestCase):
+    def claim(self, *proofs, same=True):
+        return [{"evidence": [{"story": s, "words": w} for s, w in proofs], "against": "none", "same": same}]
+
+    def setUp(self):
+        self.a, self.b, self.c = story("a", "Tom", CAKE_A), story("b", "Rita", CAKE_B), story("c", "Elena", DANCE)
+        self.seen = {"1": self.a, "2": self.b, "3": self.c}
+
+    def test_a_claim_needs_words_each_guest_said(self):
+        good = self.claim(("1", "el betun agarro fuego"), ("2", "vi llamas en la mesa"))
+        self.assertEqual(checked_moments(self.seen, good), [{"a": "el betún agarró fuego", "b": "vi llamas en la mesa"}])
+        for bad in (self.claim(("1", "el betún agarró fuego"), ("2", "se quemó el pastel")), self.claim(("1", "el betún agarró fuego")),
+                    self.claim(("1", "el betún agarró fuego"), ("1", "Nadie se movió")), self.claim(("1", "fuego"), ("2", "llamas")),
+                    self.claim(("1", "el betún agarró fuego"), ("9", "vi llamas en la mesa")),
+                    self.claim(("1", "el betún agarró fuego"), ("2", "vi llamas en la mesa"), same=False),
+                    None, {}, "x", [None], [{"same": True}], [{"same": True, "evidence": [None, 7, {"story": "1", "words": 5}]}]):
+            self.assertEqual(checked_moments(self.seen, bad), [], bad)
+
+    def test_a_story_belongs_to_one_moment(self):
+        twice = self.claim(("1", "el betún agarró fuego"), ("2", "vi llamas en la mesa")) + self.claim(
+            ("2", "partiendo rebanadas"), ("3", "bailaban danzón"))
+        self.assertEqual(len(checked_moments(self.seen, twice)), 1)
+
+    def test_each_knot_is_called_what_it_is(self):
+        e = event(self.a, self.b, story("d", "Sofía", TRIP_A), story("f", "Diego", TRIP_B))
+        self.assertEqual([k.story_ids for k in find_knots(e)], [["d", "f"]])          # no shared words about the cake
+        e.moments = [{"a": "el betún agarró fuego", "b": "vi llamas en la mesa"}]
+        cake, trip = find_knots(e)
+        self.assertEqual((cake.story_ids, cake.topics, trip.topics[0], trip.said),
+                         (["a", "b"], ["vi llamas en la mesa"], "Mazunte", {}))
+        plan = cut_episode(e)
+        lines = [s["text"] for s in plan["segments"] if s["kind"] == "host"]
+        self.assertIn("Tom y Rita recordaron el mismo momento. Empieza Tom.", lines)
+        self.assertIn("Sofía y Diego mencionaron lo mismo: Mazunte. Empieza Sofía.", lines)
+        clips = {s["story_id"]: s for s in plan["segments"] if s["kind"] == "clip"}
+        self.assertEqual((clips["a"]["reason"], clips["b"]["reason"]), ("moment:el betún agarró fuego", "moment:vi llamas en la mesa"))
+        self.assertIn("llamas", clips["b"]["text"])
+        e.stories.remove(self.b)                                                      # one voice is not a knot
+        self.assertEqual([k.story_ids for k in find_knots(e)], [["d", "f"]])
 
 
 class Knots(unittest.TestCase):

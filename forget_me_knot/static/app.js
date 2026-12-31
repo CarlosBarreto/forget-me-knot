@@ -314,6 +314,8 @@ function opening(data, { title, extra, note, cover }) {
   return Object.assign(section, { palette: color });
 }
 
+// Two guests can tell the same moment, or only mention the same place: never say one for the other.
+const same = knot => Object.keys(knot.said || {}).length > 0;
 // Two pictures with the real knot lying across them. Scrolling pulls it tight.
 function tieing(data, knot, color) {
   const [a, b] = knot.story_ids.map(id => data.stories.find(s => s.id === id));
@@ -360,7 +362,7 @@ function landing(data) {
 function work(data, color) {
   const [first, second] = data.knots[0].story_ids.map(id => data.stories.find(s => s.id === id));
   const { segments } = data.episode, guest = id => data.stories.find(s => s.id === id)?.guest || w.host;
-  const [tieTitle, tieText] = w.tie(first.guest, second.guest, data.knots[0].topics[0]);
+  const [tieTitle, tieText] = w.tie(first.guest, second.guest, data.knots[0].topics[0], same(data.knots[0]));
   // Written as it is heard, then the question.
   const said = first.takes[0].transcript.split(" ").slice(0, 34), typed = el("p", { className: "typed" }, said.map((t, i) => el("span", { vars: { "--i": i } }, t + " ")));
   const tell = el("div", { className: "tile tell reveal" }, el("p", { className: "who" }, first.guest), typed, el("p", { className: "asks", vars: { "--i": said.length + 6 } }, first.question));
@@ -500,7 +502,7 @@ async function guest(id) {
   }
   function tell() {
     record(event.question, w.send, async wav => {
-      if (!story) story = await api("POST", `/api/events/${id}/stories`, { guest: name.value, caption: captionInput.value, consent: yes.checked });
+      if (!story) story = await api("POST", `/api/events/${id}/stories`, { guest: name.value, caption: captionInput.value, consent: yes.checked, compare: Boolean(event.reader) });
       if (photo) { await api("PUT", base() + "/photo", photo, headers(), 60); photo = null; }
       const reply = await api("POST", base() + "/takes", wav, { ...headers(), "X-Take": "1" }, 120);
       mine.add(id, { id: story.id, token: story.token, guest: name.value.trim() }); more(reply, 2);
@@ -543,8 +545,8 @@ async function guest(id) {
     };
     const result = said => {
       const knot = said.find(r => r.knot)?.knot; clear();
-      const s = stage(event, color, knot ? w.tryKnot(knot.topics[0], names(knot.guests)) : w.tryLoose, face()); s.classList.add("short");
-      show(s, el("section", { className: "sheet" }, el("p", { className: "lead-in" }, knot ? w.tryWhy(knot.topics.join(", ")) : w.tryLooseMore), said.map(r => el("blockquote", { className: "mine" }, r.transcript)), el("p", {}, w.tryNext),
+      const s = stage(event, color, knot ? knot.mine ? w.trySame(names(knot.guests)) : w.tryKnot(knot.topics[0], names(knot.guests)) : w.tryLoose, face()); s.classList.add("short");
+      show(s, el("section", { className: "sheet" }, el("p", { className: "lead-in" }, knot ? knot.mine ? w.trySameWhy(knot.mine, knot.theirs[0]) : w.tryWhy(knot.topics.join(", ")) : w.tryLooseMore), said.map(r => el("blockquote", { className: "mine" }, r.transcript)), el("p", {}, w.tryNext),
         el("div", { className: "row" }, el("a", { className: "button", href: "/#new" }, w.navStart), back, el("button", { type: "button", className: "quiet", onclick: () => guest(id).catch(fail) }, w.tryAgain))));
       scrollTo(0, 0); app.focus({ preventScroll: true });
       if (knot) knotted(s); else s.weave();
@@ -590,7 +592,7 @@ async function album(id) {
   const top = opening(data, { title: data.title, note, cover: data.cover, extra: [data.read_only ? el("a", { className: "button clear", href: `/g/${id}` }, w.tryShort) : tell, sendAlbum(data, "clear")] }), color = top.palette;
   const card = s => el("div", { className: "telling" }, el("h3", {}, s.guest), s.caption && el("p", { className: "grey" }, s.caption), words(s), voice(id, s, color[s.id]));
   show(top,
-    data.knots.map((k, i) => { const list = k.story_ids.map(s => byId[s]); return el("section", { className: "moment" }, el("h2", {}, k.topics[0]), el("p", { className: "sub" }, w.remember(names(list.map(s => s.guest)), list.length)),
+    data.knots.map((k, i) => { const list = k.story_ids.map(s => byId[s]); return el("section", { className: same(k) ? "moment same" : "moment" }, el("h2", {}, same(k) ? w.quote(k.topics[0]) : k.topics[0]), el("p", { className: "sub" }, w[same(k) ? "remember" : "mention"](names(list.map(s => s.guest)), list.length)),
       i === 0 && tieing(data, k, color), i > 0 && el("div", { className: "pair" }, list.slice(0, 2).map(s => picture(data, s, color))), el("div", { className: "pair" }, list.slice(0, 2).map(card)), list.slice(2).map(s => el("div", { className: "pair" }, picture(data, s, color), card(s)))); }),
     alone.length > 0 && el("section", { className: "alone" }, tied.size > 0 && el("h2", {}, w.alone), el("div", {}, alone.map(s => el("figure", {}, picture(data, s, color), card(s))))),
     data.episode.media && reasons(data, byId, color, top), data.filed.length > 0 && filed(data),
@@ -602,7 +604,7 @@ function filed(data) {
     el("ol", {}, data.filed.map(f => el("li", { className: "out" }, el("b", {}, f.guest || w.episode), el("span", {}, f.files.join(", "))))));
 }
 function reasons(data, byId, color, top) {
-  const why = s => s.reason.startsWith("knot:") ? w.why.knot(s.reason.slice(5)) : w.why[s.reason] || w.why.solo;
+  const why = s => s.reason.startsWith("moment:") ? w.why.moment(s.reason.slice(7)) : s.reason.startsWith("knot:") ? w.why.knot(s.reason.slice(5)) : w.why[s.reason] || w.why.solo;
   return el("section", { className: "why" }, el("div", {}, el("h2", {}, w.how), el("p", {}, w.rules[0], " ", w.rules[1])),
     el("ol", {}, data.episode.segments.map((s, i) => s.kind === "clip" && el("li", { vars: { "--c": color[s.story_id], "--w": s.seconds } }, el("button", { type: "button", onclick: () => top.seek(i) }, el("b", {}, byId[s.story_id]?.guest || ""), el("span", {}, why(s)), el("time", {}, time(s.seconds)), el("i", {})))),
       data.episode.skipped.filter(s => s.reason !== "not_approved").map(s => el("li", { className: "out" }, el("b", {}, s.guest), el("span", {}, w.out[s.reason])))));
