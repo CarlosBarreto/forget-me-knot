@@ -17,7 +17,9 @@ Guests scan a code, pick a photo and tell the story behind it. The agent:
 
 ![A guest records a story, the agent asks one thing back, and two stories about Acapulco are tied together](demo/flow.gif)
 
-The example is an invented family with synthetic voices. You can talk to it: open the example, choose **Try it
+The example is an invented family with synthetic voices. Look for Nora in the album: she starts with the traffic, the agent asks
+again, and what comes out is the night of the burning cake, which Tom had told in other words. That is the knot on the
+front page. You can talk to it too: open the example, choose **Try it
 yourself** and say "Acapulco", or tell the night of the burning cake as if you had been there. You get a real transcript,
 real questions and a real knot. Or complain about the traffic, and see what it asks. Nothing is saved.
 

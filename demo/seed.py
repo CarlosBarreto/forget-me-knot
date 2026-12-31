@@ -8,8 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from forget_me_knot.connectors import connect
-from forget_me_knot.models import Word
+from forget_me_knot.connectors import connect, connect_reader
 from forget_me_knot.service import Limits, Service
 
 GUESTS = [
@@ -29,30 +28,34 @@ GUESTS = [
      "My grandma baked a cake for my soccer team and the candles set the frosting on fire. "
      "Nobody moved. She blew it out, cut the first slice, and said it was smoked chocolate. "
      "We lost the game, but everybody still talks about the cake."),
+    # She saw what Tom saw and shares no telling word with him. And first she complains about the parking.
+    ("Nora", "aura-2-athena-en", "score", "The scoreboard. We asked them to turn it off",
+     "Sorry, I just got here. The traffic was awful, and it took me half an hour to find a place to park.",
+     "Oh, that one is easy. I coached those kids. We had just lost seven to nothing, and half of them were crying. "
+     "Then I saw flames on the dessert table. Marta put them out in one breath, handed me a plate, "
+     "and swore it was supposed to taste like that."),
 ]
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--data", default=os.environ.get("FMK_DATA", "data"))
-    service = Service(parser.parse_args().data, *connect(), Limits(per_visitor=999))
+def add_guest(service, event_id, key, name, voice, scene, caption, *answers):
+    """Goes through the same interview as anybody else, and leaves when there is nothing more to say."""
+    story = service.start_story(event_id, {"guest": name, "caption": caption, "consent": True, "compare": True})
+    service.add_photo(event_id, story["id"], story["token"], Path(__file__).with_name(scene + ".jpg").read_bytes())
+    for text in answers:
+        if service.speech.name == "test":          # the double hears nothing: give it the script
+            service.speech.LINES = {"en": text}
+        service.add_take(event_id, story["id"], story["token"], service.speech.speak(text, "en", voice))
+    service.approve(event_id, key, story["id"], True)
+
+
+def build(service) -> str:
     made = service.create_event({"kind": "birthday", "title": "Marta turns 60", "honorees": ["Marta"], "lang": "en"})
     event_id, key = made["id"], made["key"]
     event = service.load(event_id)
     event.box_allowed = True
     service.save(event)
-    for guest, voice, scene, caption, text in GUESTS:
-        story = service.start_story(event_id, {"guest": guest, "caption": caption, "consent": True})
-        photo = Path(__file__).with_name(scene + ".jpg").read_bytes()
-        service.add_photo(event_id, story["id"], story["token"], photo)
-        service.add_take(event_id, story["id"], story["token"], service.speech.speak(text, "en", voice))
-        if service.speech.name == "test":          # the double hears nothing: put the script in its place
-            event = service.load(event_id)
-            take = event.stories[-1].takes[0]
-            step = take.duration / len(text.split())
-            take.words = [Word(w, i * step, (i + 0.9) * step) for i, w in enumerate(text.split())]
-            service.save(event)
-        service.approve(event_id, key, story["id"], True)
+    for guest in GUESTS:
+        add_guest(service, event_id, key, *guest)
     episode = service.make_episode(event_id, key)
     print(f"episode: {episode['duration']} s, knots: {[k['topics'] for k in episode['knots']]}", file=sys.stderr)
     if service.box:
@@ -60,7 +63,14 @@ def main():
     event = service.load(event_id)
     event.read_only = True
     service.save(event)
-    print(event_id)
+    return event_id
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--data", default=os.environ.get("FMK_DATA", "data"))
+    service = Service(parser.parse_args().data, *connect(), Limits(per_visitor=999), reader=connect_reader())
+    print(build(service))
 
 
 if __name__ == "__main__":

@@ -181,7 +181,8 @@ class Service:
     # -- guests -----------------------------------------------------------
     def invitation(self, event_id) -> dict:
         event = self.load(event_id)
-        known = find_knots(event)[:1] if event.read_only else []        # something to say when trying the example
+        # Something to say when trying the example: one word is enough only when words tie the knot.
+        known = [k for k in find_knots(event) if not k.said] if event.read_only else []
         return {"hint": {"word": known[0].topics[0], "guests": self._guests(event, known[0])} if known else None,
                 "id": event.id, "kind": event.kind, "title": event.title, "honorees": event.honorees,
                 "lang": event.lang, "question": opening_question(event), "threads": loose_threads(event),

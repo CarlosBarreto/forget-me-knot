@@ -150,6 +150,7 @@ figure { min-width: 0; } figcaption { padding-top: 1rem; } figcaption h3 { font-
 .telling blockquote { font-size: clamp(1.25rem, 1.75vw, 1.6rem); line-height: 1.28; letter-spacing: -.022em; margin: 1.1rem 0 1.4rem; display: grid; gap: .8rem; overflow-wrap: anywhere; }
 .listen { background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line); } .listen:hover { background: none; box-shadow: inset 0 0 0 1.5px var(--ink); } .listen.on { background: var(--c); color: var(--ink); box-shadow: none; }
 .alone > h2 { margin-bottom: clamp(2.4rem, 5vw, 4.4rem); }
+.telling .asked { font-size: 1.05rem; letter-spacing: -.01em; color: var(--grey); padding-left: 1.5rem; position: relative; max-width: 36ch; } .telling .asked::before { content: ""; position: absolute; left: 0; top: .55em; width: .95rem; height: 4px; background: var(--blue); }
 .alone > div { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(3rem, 6vw, 6rem) var(--gap); } .alone .telling { padding-top: 1.1rem; }
 .alone figure:nth-child(4n + 1) { grid-column: 1 / 8; } .alone figure:nth-child(4n + 2) { grid-column: 8 / 13; margin-top: clamp(0rem, 11vw, 11rem); } .alone figure:nth-child(4n + 3) { grid-column: 1 / 6; } .alone figure:nth-child(4n) { grid-column: 6 / 13; margin-top: clamp(0rem, 6vw, 6rem); }
 .why { padding-bottom: clamp(6rem, 12vw, 11rem); display: grid; grid-template-columns: 5fr 7fr; gap: 2.4rem var(--gap); } .why h2 { max-width: 10ch; margin-bottom: 1.4rem; } .why div p { max-width: 26rem; color: var(--grey); }

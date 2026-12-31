@@ -101,9 +101,11 @@ const Thread = (() => {
     C: t => [mix(-86, 92, t), 24 - 46 * smooth(.265, .94, t) + 3.5 * Math.sin(t * 15), -3.1],
     D: t => [mix(-34, 96, t), -40 + 33 * smooth(0, .62, t) + 2.5 * Math.sin(t * 13), -3.2],
     E: t => [mix(-86, 92, t), -4 + 9 * Math.sin(t * 7.5 + 1.2), -3.1],
+    H: t => [mix(-12, 60, t), -31 + 35 * smooth(0, .8, t) + 1.6 * Math.sin(t * 11), -3.3],     // when E would cross the title
     // Tall screens: over and under the knot, away from the menu and the words.
     F: t => [mix(-60, 60, t), 11 - 3 * t + 1.5 * Math.sin(t * 17), -3.1],
     G: t => [mix(-60, 60, t), -13 + 3.5 * t + 1.5 * Math.sin(t * 15 + 2), -3.2],
+    I: t => [mix(-60, 60, t), -8 + .5 * Math.sin(t * 17 + 1), -3.3],
     solo: t => [mix(-90, 90, t), 1.4 * Math.sin(t * 11 + .6), -2.6],
   };
 
@@ -274,14 +276,14 @@ const Thread = (() => {
     // Names ride on their own strand.
     place() {
       const w = this.canvas.clientWidth, h = this.canvas.clientHeight, m = this.camera;
-      this.labels.forEach(({ node, strand, at }) => {
+      this.labels.forEach(({ node, strand, at, left }) => {
         const want = at(w), off = strand * POINTS * 2 * 4; let best = 1e9, x = 0, y = 0;
         for (let i = 0; i < POINTS; i += 2) {
           const o = off + i * 4, a = this.points[o], b = this.points[o + 1], c = this.points[o + 2], d = m[3] * a + m[7] * b + m[11] * c + m[15];
           const sx = ((m[0] * a + m[4] * b + m[8] * c + m[12]) / d * .5 + .5) * w, sy = (.5 - (m[1] * a + m[5] * b + m[9] * c + m[13]) / d * .5) * h;
           const miss = Math.hypot(sx - want[0], (sy - want[1]) * .35); if (miss < best) { best = miss; x = sx; y = sy; }
         }
-        x = Math.max(8, Math.min(x, w - node.offsetWidth - 12));
+        x = Math.max(8, Math.min(left ? x - node.offsetWidth : x, w - node.offsetWidth - 12));
         const top = y + node.offsetTop, right = x + node.offsetWidth, taken = (this.labels.taken || []).some(r => x < r.right + 8 && right > r.left - 8 && top < r.bottom + 4 && top + 24 > r.top - 4);
         node.style.visibility = top < 6 || top + 34 > h || taken ? "hidden" : "";
         node.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;

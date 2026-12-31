@@ -8,6 +8,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
+from demo import seed
 from forget_me_knot import connectors
 from forget_me_knot.audio import silence, write_wav
 from forget_me_knot.connectors import Box, ConnectorError, TestSpeech
@@ -368,6 +369,23 @@ class Web(unittest.TestCase):
         self.service.speech.transcribe = lambda *_: [Word("Bailamos.", 0, 1)]
         self.assertIsNone(self.ask("POST", self.path + "/try", WAV, agree)[1]["knot"])
         self.assertEqual(before, {p.name: p.read_bytes() for p in folder.iterdir()})
+
+    def test_the_example_shows_the_interview_and_both_kinds_of_knot(self):
+        self.matcher(["candles set the frosting on fire", "flames on the dessert table"])
+        self.service.reader.read = lambda question, answer, lang: {"kind": "aside" if "traffic" in answer else "moment", "quote": ""}
+        with patch("sys.stderr"):
+            path = "/api/events/" + seed.build(self.service)
+        album = self.ask("GET", path + "/album")[1]
+        nora = next(s for s in album["stories"] if s["guest"] == "Nora")
+        self.assertEqual([t["asked"] for t in nora["takes"]],
+                         ["", "And was that the best part, or is there something about Marta to tell your grandchildren?"])
+        who = {s["id"]: s["guest"] for s in album["stories"]}
+        self.assertEqual([([who[i] for i in k["story_ids"]], bool(k["said"])) for k in album["knots"]],
+                         [(["Tom", "Nora"], True), (["Rosa", "Diego"], False)])
+        self.assertNotIn("traffic", " ".join(s["text"] for s in album["episode"]["segments"]))
+        self.assertEqual({who[s["story_id"]] for s in album["episode"]["segments"] if s["kind"] == "clip"}, set(who.values()))
+        # One word is enough to try the example only when words tie the knot.
+        self.assertEqual(album["hint"], {"word": "Acapulco", "guests": ["Rosa", "Diego"]})
 
     def test_parties_and_the_example_cannot_use_up_each_others_day(self):
         limits, full = self.service.limits, (429, {"error": "daily_limit"})

@@ -177,7 +177,7 @@ function cast(data) {
   const color = Object.fromEntries(data.stories.map((s, i) => [s.id, YARN[i % YARN.length]]));
   const tied = data.knots[0]?.story_ids.slice(0, 2) || [], loose = data.stories.map(s => s.id).filter(id => !tied.includes(id));
   const strands = tied.map((id, i) => ({ id, path: "AB"[i], color: color[id] }));
-  loose.slice(0, tied.length ? 2 : 3).forEach((id, i) => strands.push({ id, path: (innerWidth < innerHeight ? "FGE" : "CDE")[i], color: color[id] }));
+  loose.slice(0, 3).forEach((id, i) => strands.push({ id, path: (innerWidth < innerHeight ? tied.length ? "FGI" : "FGE" : tied.length ? "CDH" : "CDE")[i], color: color[id] }));
   if (!strands.length) strands.push({ id: "", path: "solo", color: YARN[1] });
   return { color, strands };
 }
@@ -246,7 +246,7 @@ function opening(data, { title, extra, note, cover }) {
   const head = el("div", { className: "headline" }, el("h1", {}, title), note && el("p", { className: "note" }, note));
   const section = el("section", { className: "opening" }, canvas);
   const labels = el("div", { className: "labels", "aria-hidden": "true" });
-  const tags = strands.filter(s => byId[s.id] && !"FG".includes(s.path)).map((s, i) => { const node = el("span", { className: s.path === "C" || (cover && s.path === "B" && innerWidth < innerHeight) ? "below" : "" }, byId[s.id].guest); labels.append(node); return { node, strand: strands.indexOf(s), path: s.path }; });
+  const tags = strands.filter(s => byId[s.id] && !"FGI".includes(s.path)).map((s, i) => { const node = el("span", { className: s.path === "C" || (cover && s.path === "B" && innerWidth < innerHeight) ? "below" : "" }, byId[s.id].guest); labels.append(node); return { node, strand: strands.indexOf(s), path: s.path }; });
   const actions = el("div", { className: "actions" });
   const foot = el("div", { className: "foot" }, head, actions);
   const pictures = el("div", { className: "speaker", "aria-hidden": "true" }, cover && el("img", { src: coverOf(cover), alt: "", className: "cover" }));
@@ -256,9 +256,10 @@ function opening(data, { title, extra, note, cover }) {
   const view = (width, height) => width / height > 1.05 ? { span: 40, x: .14 - .08 * wide(width / height), y: .15 - .035 * wide(width / height) } : { span: Math.max(58, 27 * height / width), x: .01, y: .17 };
   const ready = weave(canvas, { cloth: BLUE, view, strands }).then(s => {
     scene = s;
-    const spots = { A: x => x > 700 ? [x * .2, 0] : [18, 0], B: x => [x * (x > 700 ? .90 : .80), 0], C: x => [x * .77, 0], D: x => [x * .97, 0], E: x => [x * .3, 0] };
+    const steep = strands.some(s => s.path === "H");             // two threads going up side by side: names go on their left
+    const spots = { A: x => x > 700 ? [x * .2, 0] : [18, 0], B: x => [x * (x > 700 ? .90 : .80), 0], C: x => [x * .77, 0], D: x => [x * (steep ? .93 : .97), 0], E: x => [x * .3, 0], H: x => [x * .8, 0] };
     if (!s.gl || canvas.classList.contains("flat")) return labels.remove();       // no threads drawn: nothing to put the names on
-    s.labels = tags.map(t => ({ node: t.node, strand: t.strand, at: spots[t.path] || spots.A }));
+    s.labels = tags.map(t => ({ node: t.node, strand: t.strand, at: spots[t.path] || spots.A, left: steep && "DH".includes(t.path) }));
     const measure = () => { s.labels.taken = [document.querySelector(".brand"), pictures.querySelector(".cover")].filter(Boolean).map(n => { const r = n.getBoundingClientRect(), up = n.className === "cover" ? section.getBoundingClientRect().top : 0; return { left: r.left, right: r.right, top: r.top - up, bottom: r.bottom - up }; }); };
     measure(); addEventListener("resize", measure); cleanups.push(() => removeEventListener("resize", measure));
     labels.classList.add("ready"); if (s.still) s.draw(0);
@@ -346,7 +347,7 @@ function voice(id, story, color) {
 }
 const whole = text => text.split(/(Forget-Me-Knot)/).map(t => t === "Forget-Me-Knot" ? el("span", { className: "whole" }, t) : t);
 const caption = (title, text) => el("figcaption", {}, el("h3", {}, title), el("p", {}, text));
-const words = story => el("blockquote", {}, story.takes.map(t => el("p", {}, t.transcript)));
+const words = story => el("blockquote", {}, story.takes.map(t => [t.asked && el("p", { className: "asked" }, t.asked), el("p", {}, t.transcript)]));
 
 // ---------------------------------------------------------------- landing
 function landing(data) {
@@ -363,9 +364,9 @@ function work(data, color) {
   const [first, second] = data.knots[0].story_ids.map(id => data.stories.find(s => s.id === id));
   const { segments } = data.episode, guest = id => data.stories.find(s => s.id === id)?.guest || w.host;
   const [tieTitle, tieText] = w.tie(first.guest, second.guest, data.knots[0].topics[0], same(data.knots[0]));
-  // Written as it is heard, then the question.
-  const said = first.takes[0].transcript.split(" ").slice(0, 34), typed = el("p", { className: "typed" }, said.map((t, i) => el("span", { vars: { "--i": i } }, t + " ")));
-  const tell = el("div", { className: "tile tell reveal" }, el("p", { className: "who" }, first.guest), typed, el("p", { className: "asks", vars: { "--i": said.length + 6 } }, first.question));
+  // Written as it is heard, then the question. Better a guest who was asked again: that is what the agent is for.
+  const asked = data.stories.find(s => s.takes.length > 1) || first, said = asked.takes[0].transcript.split(" ").slice(0, 34), typed = el("p", { className: "typed" }, said.map((t, i) => el("span", { vars: { "--i": i } }, t + " ")));
+  const tell = el("div", { className: "tile tell reveal" }, el("p", { className: "who" }, asked.guest), typed, asked.takes[1] && el("p", { className: "asks", vars: { "--i": said.length + 6 } }, asked.takes[1].asked));
   const card = el("div", { className: "tile scan" }, el("div", { className: "tent" }, el("p", {}, data.question), el("img", { src: `/qr/${data.id}.svg`, alt: "", loading: "lazy" }), el("small", {}, data.title)));
   const strip = el("div", { className: "tile cutting" }, el("ol", {}, segments.map(s => el("li", { className: s.kind, vars: { "--w": s.seconds, "--c": s.kind === "host" ? "#1b2140" : color[s.story_id] } }, el("b", {}, guest(s.story_id)), el("span", {}, time(s.seconds))))));
   const fan = el("div", { className: "tile fan" }, data.stories.filter(s => s.photo).slice(0, 4).map((s, i) => el("img", { src: media(data.id, s.photo), alt: s.caption, decoding: "async", vars: { "--i": i } })));
