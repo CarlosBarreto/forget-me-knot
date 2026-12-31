@@ -34,7 +34,8 @@ def by_words(party):
 def by_gemini(reader):
     def ask(party):
         start, told = time.time(), stories(party)
-        found = reader.same(party["question"], {str(n): s.takes[0].transcript for n, s in enumerate(told, 1)}, party["lang"])
+        found = reader.same(party["question"], {str(n): s.takes[0].transcript for n, s in enumerate(told, 1)},
+                            party["lang"], party["honorees"])
         return [list(m) for m in checked_moments({str(n): s for n, s in enumerate(told, 1)}, found)], time.time() - start
     return ask
 

@@ -234,7 +234,7 @@ class Web(unittest.TestCase):
             def read(self, *_):
                 return {"kind": "moment", "quote": ""}
 
-            def same(self, question, stories, lang):
+            def same(self, question, stories, lang, celebrating):
                 self.seen.append(stories)
                 if self.down:
                     raise ConnectorError("down")

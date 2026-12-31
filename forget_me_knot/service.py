@@ -331,7 +331,7 @@ class Service:
         numbered = {str(n): s for n, s in enumerate(stories, 1)}
         try:
             told = self.reader.same(opening_question(event), {n: " ".join(w.text for w in s.words) for n, s in numbered.items()},
-                                    event.lang)
+                                    event.lang, event.honorees)
         except (ConnectorError, ValueError) as error:
             print(f"reader failed, only shared words tie knots: {error}", flush=True)
             return None
