@@ -320,14 +320,14 @@ class Service:
         alone = Story("try", "", "", now(), takes=story.takes[-1:], approved=True)
         everyone = [*event.approved(), alone]
         if kind not in WEAK and self.reader:
-            event.moments = [m for m in self._same_moments(event, everyone) or [] if alone.id in m]
+            event.moments = [m for m in self._same_moments(event, everyone, alone.id) or [] if alone.id in m]
         knots = [] if kind in WEAK else find_knots(event, everyone)
         knot = next((k for k in knots if alone.id in k.story_ids), None)
         return {"transcript": story.takes[-1].transcript, "question": next_question(event, story, quote), "kind": kind,
                 "knot": {"topics": knot.topics, "guests": self._guests(event, knot), "mine": knot.said.get(alone.id, ""),
                          "theirs": [knot.said[i] for i in knot.said if i != alone.id]} if knot else None}
 
-    def _same_moments(self, event, stories):
+    def _same_moments(self, event, stories, about=""):
         """Asks which stories tell the same moment, without saying whose they are. None when nobody could answer."""
         numbered = {str(n): s for n, s in enumerate(stories, 1)}
         try:
@@ -336,7 +336,7 @@ class Service:
         except (ConnectorError, ValueError) as error:
             print(f"reader failed, only shared words tie knots: {error}", flush=True)
             return None
-        return checked_moments(numbered, told)
+        return checked_moments(numbered, told, event.moments or [], about)
 
     def remove_story(self, event_id, story_id, token=None, key=None):
         with self.lock(event_id):

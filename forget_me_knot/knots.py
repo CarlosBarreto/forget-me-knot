@@ -29,9 +29,10 @@ class Knot:
         return set(terms([Word(w, 0, 0) for w in self.said[story_id].split()], ignore)) if self.said else self.keys
 
 
-def checked_moments(stories, told) -> list:
-    """The moments a model claims, reduced to what can be proved. `stories` maps the ids it saw to the real stories."""
-    found, used = [], set()
+def checked_moments(stories, told, known=(), about="") -> list:
+    """The moments a model claims, reduced to what can be proved. `stories` maps the ids it saw to the real stories.
+    `known` are moments proved before, and `about` is the story we are asking for, if it is only one."""
+    claims = []
     for moment in told if isinstance(told, list) else []:
         if not isinstance(moment, dict) or moment.get("same") is not True or not isinstance(moment.get("evidence"), list):
             continue
@@ -39,11 +40,25 @@ def checked_moments(stories, told) -> list:
         for proof in moment["evidence"]:
             story = stories.get(str(proof.get("story"))) if isinstance(proof, dict) else None
             words = own_words(story.words, proof.get("words"), LONGEST_PROOF) if story else ""
-            if story and story.id not in used and len(words.split()) >= SHORTEST_PROOF:
+            if story and len(words.split()) >= SHORTEST_PROOF:
                 said[story.id] = words
         if len(said) > 1:                              # with one voice there is no knot
-            found.append(said)
-            used |= set(said)
+            claims.append(said)
+    claims = sorted([*claims, *known], key=lambda said: about not in said)
+    # When three guests tell one moment, the model often answers in pairs: 1 and 2, 1 and 3, 2 and 3. A story joins a
+    # moment only if it was matched with everybody already there: no chains.
+    matched = lambda a, b: any(a in said and b in said for said in claims)
+    found, used = [], set()
+    for said in claims:
+        for group in found:
+            for sid in said:
+                if sid not in used and group.keys() & said.keys() and all(matched(sid, other) for other in group):
+                    group[sid] = said[sid]
+                    used.add(sid)
+        rest = {sid: words for sid, words in said.items() if sid not in used}
+        if len(rest) > 1:
+            found.append(rest)
+            used |= rest.keys()
     return found
 
 

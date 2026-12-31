@@ -52,6 +52,19 @@ class SameMoment(unittest.TestCase):
             ("2", "partiendo rebanadas"), ("3", "bailaban danzón"))
         self.assertEqual(len(checked_moments(self.seen, twice)), 1)
 
+    def test_three_guests_can_share_one_moment(self):
+        fire, flames, dance = ("1", "el betún agarró fuego"), ("2", "vi llamas en la mesa"), ("3", "bailaban danzón")
+        pairs = lambda *some: [claim for pair in some for claim in self.claim(*pair)]
+        together = [{"a": "el betún agarró fuego", "b": "vi llamas en la mesa", "c": "bailaban danzón"}]
+        self.assertEqual(checked_moments(self.seen, self.claim(fire, flames, dance)), together)
+        self.assertEqual(checked_moments(self.seen, pairs((fire, flames), (fire, dance), (flames, dance))), together)
+        # 1 with 2 and 2 with 3 does not say that 1 goes with 3.
+        self.assertEqual([set(m) for m in checked_moments(self.seen, pairs((fire, flames), (flames, dance)))], [{"a", "b"}])
+        self.assertEqual([set(m) for m in checked_moments(self.seen, pairs((fire, flames), (flames, dance)), about="c")], [{"b", "c"}])
+        # What was proved before still counts.
+        known = [{"a": "el betún agarró fuego", "b": "vi llamas en la mesa"}]
+        self.assertEqual([set(m) for m in checked_moments(self.seen, pairs((fire, dance), (flames, dance)), known, "c")], [{"a", "b", "c"}])
+
     def test_each_knot_is_called_what_it_is(self):
         e = event(self.a, self.b, story("d", "Sofía", TRIP_A), story("f", "Diego", TRIP_B))
         self.assertEqual([k.story_ids for k in find_knots(e)], [["d", "f"]])          # no shared words about the cake

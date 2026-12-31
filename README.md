@@ -44,9 +44,9 @@ take over and the interview goes on.
 
 **It finds the same moment.** One guest says the candles set the frosting on fire; another saw flames on the dessert table.
 For each pair Gemini has to point at words of both stories, and the app drops the pair unless each guest really said them. On
-[32 invented parties](eval/parties.json) full of decoys, such as two trips to one city in different years, it tied 19 or
-20 of the 27 true pairs and none by mistake, in each of four runs. In the half that was not used to adjust the prompt it
-tied 7 to 10 of 14. It misses some, and it prefers that to tying two people who remember different things. Shared words alone tied
+[32 invented parties](eval/parties.json) full of decoys, such as two trips to one city in different years, it tied 19 to
+22 of the 27 true pairs and none by mistake, in each of four runs. In the half that was not used to adjust the prompt it
+tied 8 to 10 of 14. It misses some, and it prefers that to tying two people who remember different things. Shared words alone tied
 3 of the 27 and 11 by mistake, so a knot made of shared words only claims that both guests mention the same thing.
 
 ## The rest
