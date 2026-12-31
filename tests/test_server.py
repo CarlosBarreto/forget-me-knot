@@ -223,15 +223,25 @@ class Web(unittest.TestCase):
             self.assertEqual(first(broken, "Había mucho tráfico y me costó estacionarme."), rules)
 
     def test_the_reader_is_optional_and_goes_through_the_gateway(self):
-        sent, gateway = [], {"custom_api": "https://gateway/custom_api/abc/"}
+        sent, gateway = [], {"gemini": "https://gateway/gemini/abc/"}
+        said = {"steps": [{"type": "user_input", "content": [{"type": "text", "text": "ours"}]},
+                          {"type": "thought", "summary": "private"},
+                          {"type": "model_output", "content": [{"type": "text", "text": '{"kind": "aside", "quote": ""}'}]}]}
 
         def call(method, url, body, kind, timeout):
             sent.append((method, url, json.loads(body)))
-            return b'[{"kind": "aside", "quote": ""}]'
-        with patch.dict("os.environ", {"FMK_CONNECTORS": "sprites", "FMK_READER": "/webhook/read"}), \
+            return json.dumps(said).encode()
+        with patch.dict("os.environ", {"FMK_CONNECTORS": "sprites", "FMK_READER": "gemini"}), \
                 patch.object(connectors, "connections", lambda: gateway), patch.object(connectors, "call", call):
-            self.assertEqual(connectors.connect_reader().read("Q", "A", "es")["kind"], "aside")
-            self.assertEqual(sent, [("POST", "https://gateway/custom_api/abc/webhook/read", {"question": "Q", "answer": "A", "lang": "es"})])
+            reader = connectors.connect_reader()
+            self.assertEqual(reader.read("Q", "A", "es"), {"kind": "aside", "quote": ""})
+            method, url, body = sent[0]
+            self.assertEqual((method, url), ("POST", "https://gateway/gemini/abc/v1beta/interactions"))
+            self.assertIs(body["store"], False)
+            self.assertEqual(json.loads(body["input"]), {"language": "es", "question": "Q", "answer": "A"})
+            for odd in ([], {"steps": []}, {"error": {"code": 429}}, {"steps": [{"type": "model_output", "content": [{"text": "[1]"}]}]}):
+                said = odd
+                self.assertRaises(ValueError, reader.read, "Q", "A", "es")
             gateway.clear()
             self.assertIsNone(connectors.connect_reader())
         self.assertIsNone(connectors.connect_reader())

@@ -80,7 +80,7 @@ Without the variables below it starts in test mode, and the page says so.
 | `FMK_PUBLIC_URL` | Public address, used in the QR code |
 | `FMK_DATA` | Where events are stored (`data`) |
 | `FMK_DAILY_MINUTES` | Most minutes transcribed per day (`120`). Trying the example can use up to half |
-| `FMK_READER` | Optional: path of a webhook, behind a Custom API connector, that labels each answer. Without it, rules do |
+| `FMK_READER` | Optional: `gemini` lets Gemini label each answer, through its connector. Without it, rules do |
 | `FMK_DEMO_EVENT` | Example event linked from the front page |
 
 Example event: `python -m demo.seed`. Its people are invented, its voices are synthetic and its
