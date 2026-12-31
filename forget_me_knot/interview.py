@@ -1,4 +1,4 @@
-"""The interviewer. Reads each answer, decides whether a moment was told, and picks what to ask next.
+"""The interviewer. Knows what kind of answer it got, decides whether a moment was told, and picks what to ask next.
 
 It judges and it chooses, but it never writes: every question is a fixed phrase, so it cannot put words in anybody's
 mouth. It stops as soon as there is a moment, and never records the same guest more than four times.
@@ -140,7 +140,7 @@ def moments(event, words) -> list:
 
 
 def read_answer(event, words) -> str:
-    """What kind of answer this is, by rules alone."""
+    """What kind of answer this is, by rules alone: what we use when Gemini is not there. See eval/."""
     clues, text = CLUES[event.lang], normalize(" ".join(w.text for w in words))
     if clues["tender"].search(clues["joke"].sub(" ", text)):
         return "tender"
@@ -161,12 +161,12 @@ def read_answer(event, words) -> str:
 
 def own_words(words, quote) -> str:
     """The guest's words behind a quote, as they were heard. A quote they never said gives nothing."""
-    wanted = normalize(quote).split()
+    wanted = normalize(quote)
     said = [(normalize(w.text), w.text.strip(" .,;:!?¡¿\"'«»“”()…")) for w in words]
-    if 0 < len(wanted) <= 5:
-        for i in range(len(said) - len(wanted) + 1):
-            if [n for n, _ in said[i:i + len(wanted)]] == wanted:
-                return " ".join(shown for _, shown in said[i:i + len(wanted)])
+    for i in range(len(said) if wanted else 0):
+        for j in range(i + 1, min(i + 5, len(said)) + 1):
+            if " ".join(n for n, _ in said[i:j]) == wanted:
+                return " ".join(shown for _, shown in said[i:j])
     return ""
 
 

@@ -26,8 +26,13 @@ just about the parking, is it something painful? From that it decides what to as
 remembers what earlier guests left unfinished, so it can ask the next one.
 
 When the organizer has included the stories, it decides which ones are the same moment, who speaks first and which
-sentences are worth the time. Then it acts: it voices the host, cuts the audio and files the album in Box. Its
-decisions are rules on purpose. A language model could make them sound smarter, and it could also make up a memory.
+sentences are worth the time. Then it acts: it voices the host, cuts the audio and files the album in Box. Those
+decisions are rules on purpose: a language model could make them sound smarter, and it could also make up a memory.
+
+Gemini has one narrow job. It says what kind of answer a guest gave and points at a few of their own words. It never
+writes the question: the app checks that the guest really said those words and puts them in a fixed phrase. On
+[120 invented answers](eval/answers.json) it got 117 right; keyword rules got 84. If Gemini is slow, down or out of
+credit, the rules take over and the interview goes on.
 
 ## The rest
 
@@ -49,6 +54,7 @@ No guest's voice is cloned.
 | Connector | What for |
 |---|---|
 | **Deepgram** | Writes down each story with word timings, which is where the cuts are made, and voices the host |
+| **Gemini** | Judges each answer, so the interviewer knows whether to ask again. It does not write anything a guest sees |
 | **Box** | Keeps the album: photos, recordings, transcripts and the episode. The example album lists what was filed |
 
 The app holds no keys. The Sprites gateway adds them on the way out.
@@ -57,6 +63,8 @@ The app holds no keys. The Sprites gateway adds them on the way out.
 
 - Nobody can record without agreeing first.
 - The organizer reviews every story before it appears in the album.
+- Voices go to Deepgram to be written down. The question and the text of the answer go to Gemini, without the guest's
+  name, photo or voice. Guests are told before they agree.
 - Guests can delete their story, also later from the same phone. That also deletes any episode that used it.
 - Nothing expires on its own: an event stays on the Sprite until somebody deletes it.
 - Only included stories go to Box. The connector cannot delete files, so copies there are removed by hand.
@@ -80,7 +88,7 @@ Without the variables below it starts in test mode, and the page says so.
 | `FMK_PUBLIC_URL` | Public address, used in the QR code |
 | `FMK_DATA` | Where events are stored (`data`) |
 | `FMK_DAILY_MINUTES` | Most minutes transcribed per day (`120`). Trying the example can use up to half |
-| `FMK_READER` | Optional: `gemini` lets Gemini label each answer, through its connector. Without it, rules do |
+| `FMK_READER` | Optional: `gemini` lets Gemini judge each answer, through its connector. Without it, rules do |
 | `FMK_DEMO_EVENT` | Example event linked from the front page |
 
 Example event: `python -m demo.seed`. Its people are invented, its voices are synthetic and its

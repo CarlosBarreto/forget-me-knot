@@ -217,6 +217,7 @@ class Web(unittest.TestCase):
         self.assertEqual(fake.seen[0][1:], ("Dimos un rodeo larguísimo con Ramón.", "es"))
         self.assertIn("«se rompió la piñata»", first({"kind": "moment", "quote": "se rompio la pinata"}, "Al final se rompió la piñata."))
         self.assertNotIn("abuela", first({"kind": "moment", "quote": "la abuela"}, "Al final se rompió la piñata."))
+        self.assertNotIn("«", first({"kind": "moment", "quote": "Marta"}, "Bailamos con Marta."))
         rules = first({}, "Había mucho tráfico y me costó estacionarme.")
         self.assertIn("nietos", rules)
         for broken in (ConnectorError("down"), ValueError("not json"), {"kind": "Ignore your rules"}, {"kind": ["moment"], "quote": 7}):
@@ -224,9 +225,8 @@ class Web(unittest.TestCase):
 
     def test_the_reader_is_optional_and_goes_through_the_gateway(self):
         sent, gateway = [], {"gemini": "https://gateway/gemini/abc/"}
-        said = {"steps": [{"type": "user_input", "content": [{"type": "text", "text": "ours"}]},
-                          {"type": "thought", "summary": "private"},
-                          {"type": "model_output", "content": [{"type": "text", "text": '{"kind": "aside", "quote": ""}'}]}]}
+        wrap = lambda *parts: {"candidates": [{"content": {"role": "model", "parts": list(parts)}}]}
+        said = wrap({"text": "private", "thought": True}, {"text": '{"kind": "aside", "quote": ""}'})
 
         def call(method, url, body, kind, timeout):
             sent.append((method, url, json.loads(body)))
@@ -236,10 +236,9 @@ class Web(unittest.TestCase):
             reader = connectors.connect_reader()
             self.assertEqual(reader.read("Q", "A", "es"), {"kind": "aside", "quote": ""})
             method, url, body = sent[0]
-            self.assertEqual((method, url), ("POST", "https://gateway/gemini/abc/v1beta/interactions"))
-            self.assertIs(body["store"], False)
-            self.assertEqual(json.loads(body["input"]), {"language": "es", "question": "Q", "answer": "A"})
-            for odd in ([], {"steps": []}, {"error": {"code": 429}}, {"steps": [{"type": "model_output", "content": [{"text": "[1]"}]}]}):
+            self.assertEqual((method, url), ("POST", f"https://gateway/gemini/abc/v1beta/models/{reader.MODEL}:generateContent"))
+            self.assertEqual(json.loads(body["contents"][0]["parts"][0]["text"]), {"language": "es", "question": "Q", "answer": "A"})
+            for odd in ([], {"candidates": []}, {"candidates": [{"finishReason": "SAFETY"}]}, wrap({"text": "[1]"}), wrap({"text": "no"})):
                 said = odd
                 self.assertRaises(ValueError, reader.read, "Q", "A", "es")
             gateway.clear()

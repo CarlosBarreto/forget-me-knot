@@ -125,6 +125,8 @@ class Interview(unittest.TestCase):
     def test_quotes_are_only_what_was_said(self):
         words = story("a", "Lupita", "Luego Ramón rompió la piñata, con la escoba.").takes[0].words
         self.assertEqual(own_words(words, "rompio la PIÑATA"), "rompió la piñata")
+        toast = story("b", "Lupita", "Then her sister's toast, “wow”.").takes[0].words
+        self.assertEqual(own_words(toast, "Her sister's toast"), "her sister's toast")
         for invented in ("la abuela", "", "rompió piñata", "{who}", "Luego Ramón rompió la piñata con la escoba"):
             self.assertEqual(own_words(words, invented), "")
 

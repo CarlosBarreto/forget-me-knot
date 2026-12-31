@@ -18,9 +18,10 @@ from .connectors import ConnectorError
 from .covers import COVERS, cover_of
 from .editor import cut_episode
 from .interview import ANSWERS, next_question, own_words, read_answer
-from .knots import find_knots, loose_threads
+from .knots import find_knots, ignored_words, loose_threads
 from .models import WEAK, Event, Story, Take
 from .phrases import KINDS, PHRASES, opening_question
+from .text import normalize
 
 MAX_TAKE_SECONDS = 125
 MAX_STORIES = 60
@@ -292,7 +293,9 @@ class Service:
             return kind, ""
         if kind != "tender" and told.get("kind") in ANSWERS:      # when either one hears something painful, be gentle
             kind = told["kind"]
-        return kind, own_words(words, str(told.get("quote") or "")) if kind == "moment" else ""
+        quote = own_words(words, str(told.get("quote") or "")) if kind == "moment" else ""
+        known = ignored_words(event)                   # "You mentioned Marta" at Marta's birthday says nothing
+        return kind, "" if all(w in known for w in normalize(quote).split()) else quote
 
     def try_take(self, event_id, consent, data, before="") -> dict:
         """Lets anybody talk to the example. It answers as it would at a party and writes nothing down."""
