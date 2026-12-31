@@ -26,7 +26,7 @@ from .text import normalize
 MAX_TAKE_SECONDS = 125
 MAX_STORIES = 60
 KEEP_FREE = 2_000_000_000        # bytes of disk that uploads never touch
-TRY_SHARE = 0.5                  # trying the example may use half of the day, never what real parties need
+EVENTS_SHARE, TRY_SHARE = 0.75, 0.5      # nobody can use up the whole day: a quarter waits for the example, half for parties
 SAFE_ID = re.compile(r"[A-Za-z0-9_-]{6,40}")
 
 
@@ -63,7 +63,7 @@ class Limits:
 
     def __init__(self, daily_minutes=120, per_visitor=120, window=3600):  # a whole party shares one wifi
         self.daily, self.per_visitor, self.window = daily_minutes * 60, per_visitor, window
-        self.day, self.spent = "", 0.0
+        self.day, self.spent, self.tried = "", 0.0, 0.0      # seconds heard today: in events, and in the example
         self.visits, self.lock = defaultdict(deque), threading.Lock()
 
     def visit(self, who):
@@ -77,18 +77,25 @@ class Limits:
             if len(self.visits) > 5000:
                 self.visits = defaultdict(deque, {k: v for k, v in self.visits.items() if v and stamp - v[-1] < self.window})
 
-    def spend(self, amount, share=1.0):
+    def spend(self, amount, trying=False):
         with self.lock:
             today = now()[:10]
             if today != self.day:
-                self.day, self.spent = today, 0.0
-            if self.spent + amount > self.daily * share:
+                self.day, self.spent, self.tried = today, 0.0, 0.0
+            mine, share = (self.tried, TRY_SHARE) if trying else (self.spent, EVENTS_SHARE)
+            if mine + amount > self.daily * share or self.spent + self.tried + amount > self.daily:
                 raise Problem(429, "daily_limit")
-            self.spent += amount
+            self._add(amount, trying)
 
-    def refund(self, amount):
+    def refund(self, amount, trying=False):
         with self.lock:
-            self.spent = max(0.0, self.spent - amount)
+            self._add(-amount, trying)
+
+    def _add(self, amount, trying):
+        if trying:
+            self.tried = max(0.0, self.tried + amount)
+        else:
+            self.spent = max(0.0, self.spent + amount)
 
 
 class Service:
@@ -228,7 +235,7 @@ class Service:
         self._drop(event_id, old)
         return {"ok": True}
 
-    def _listen(self, data, lang, share=1.0):
+    def _listen(self, data, lang, trying=False):
         """(wav, seconds, words) of a recording, or the reason it cannot be used."""
         try:
             samples = read_wav(data)
@@ -237,12 +244,12 @@ class Service:
         length = seconds(samples)
         if not 1 <= length <= MAX_TAKE_SECONDS:
             raise Problem(400, "bad_length")
-        self.limits.spend(length, share)
+        self.limits.spend(length, trying)
         wav = write_wav(samples)
         try:
             words = self.speech.transcribe(wav, lang)
         except ConnectorError as error:
-            self.limits.refund(length)                 # nobody was heard: it does not count against the day
+            self.limits.refund(length, trying)               # nobody was heard: it does not count against the day
             print(f"transcribe failed: {error}", flush=True)
             raise Problem(502, "speech_down") from None
         if not words:
@@ -291,7 +298,7 @@ class Service:
         except (ConnectorError, ValueError) as error:
             print(f"reader failed, rules answered: {error}", flush=True)
             return kind, ""
-        if kind != "tender" and told.get("kind") in ANSWERS:      # when either one hears something painful, be gentle
+        if told.get("kind") in ANSWERS:                # it understands; the rules only know words
             kind = told["kind"]
         quote = own_words(words, str(told.get("quote") or "")) if kind == "moment" else ""
         known = ignored_words(event)                   # "You mentioned Marta" at Marta's birthday says nothing
@@ -305,7 +312,7 @@ class Service:
         if consent != "1":
             raise Problem(400, "consent")
         said = [Take("", 0, kind=k) for k in (before or "").split(",") if k in ANSWERS]     # nothing is kept: the phone reminds us
-        _, length, words = self._listen(data, event.lang, TRY_SHARE)
+        _, length, words = self._listen(data, event.lang, trying=True)
         kind, quote = self._judge(event, "", words)
         story = Story("try", "", "", now(), takes=[*said, Take("", length, words, kind)], approved=True)
         alone = Story("try", "", "", now(), takes=story.takes[-1:], approved=True)

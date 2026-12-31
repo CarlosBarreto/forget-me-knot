@@ -8,7 +8,8 @@ Guests scan a code, pick a photo and tell the story behind it. The agent:
    or only kind words, it asks again another way. It stops as soon as there is a moment, and never records more than
    four times.
 2. **Ties knots.** When two guests remember the same moment, it joins their stories.
-3. **Follows loose threads.** If only one guest mentioned a place, it asks the next guest about it.
+3. **Follows loose threads.** If only one guest mentioned a place, it shows it to the next ones: “Rosa mentioned
+   Acapulco. Were you there too?”
 4. **Cuts an episode of up to three minutes** with the guests' own voices, and files the album.
 
 **Try it:** https://forget-me-knot-b2fci.sprites.app · **[Watch the video](https://www.linkedin.com/feed/update/urn:li:activity:7544166231105490944/)** (53 seconds)
@@ -21,18 +22,20 @@ traffic, and see what it asks. Nothing is saved.
 
 ## Why it is an agent
 
-Nobody operates it during the party. It listens to each guest and judges the answer: is there a moment in it, is it
+Nobody has to run it during the party. It listens to each guest and judges the answer: is there a moment in it, is it
 just about the parking, is it something painful? From that it decides what to ask next and when to stop. It also
-remembers what earlier guests left unfinished, so it can ask the next one.
+remembers what only one guest has mentioned, and shows it to the next ones.
 
-When the organizer has included the stories, it decides which ones are the same moment, who speaks first and which
-sentences are worth the time. Then it acts: it voices the host, cuts the audio and files the album in Box. Those
-decisions are rules on purpose: a language model could make them sound smarter, and it could also make up a memory.
+People keep two decisions. The organizer includes each story, and presses one button to make the episode and another to
+file the album in Box. Everything in between is the agent's: which stories go together, who speaks first, which
+sentences are worth the time, what the host says and where to cut. Those decisions are rules on purpose: a language
+model could make them sound smarter, and it could also make up a memory.
 
 Gemini has one narrow job. It says what kind of answer a guest gave and points at a few of their own words. It never
 writes the question: the app checks that the guest really said those words and puts them in a fixed phrase. On
-[120 invented answers](eval/answers.json) it got 117 right; keyword rules got 84. If Gemini is slow, down or out of
-credit, the rules take over and the interview goes on.
+[120 invented answers](eval/answers.json) it got 117 right and the keyword rules got 84. Half of those answers were used
+to improve the rules, which got 52 of that half and 32 of the other. If Gemini is slow, down or out of credit, the rules
+take over and the interview goes on.
 
 ## The rest
 
@@ -69,7 +72,7 @@ The app holds no keys. The Sprites gateway adds them on the way out.
 - Nothing expires on its own: an event stays on the Sprite until somebody deletes it.
 - Only included stories go to Box. The connector cannot delete files, so copies there are removed by hand.
 - A guest's public post carries the event's name and cover. Its link does not lead to the album or to any voice.
-- Anybody who has the album's link can open it, so the organizer decides who gets it.
+- Anybody who has the album's link or the event's QR code can open the album. There is no password.
 - Photos are redrawn in the browser, which drops their location data.
 
 ## Run it
@@ -87,7 +90,7 @@ Without the variables below it starts in test mode, and the page says so.
 | `FMK_BOX_FOR_ALL` | `1` lets every organizer save to your Box. Off by default: on a public page anybody can be one |
 | `FMK_PUBLIC_URL` | Public address, used in the QR code |
 | `FMK_DATA` | Where events are stored (`data`) |
-| `FMK_DAILY_MINUTES` | Most minutes transcribed per day (`120`). Trying the example can use up to half |
+| `FMK_DAILY_MINUTES` | Most minutes transcribed per day (`120`). Events can use up to three quarters and trying the example up to half, so neither can block the other |
 | `FMK_READER` | Optional: `gemini` lets Gemini judge each answer, through its connector. Without it, rules do |
 | `FMK_DEMO_EVENT` | Example event linked from the front page |
 

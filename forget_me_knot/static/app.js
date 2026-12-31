@@ -266,7 +266,7 @@ function opening(data, { title, extra, note, cover }) {
 
   const episode = data?.episode;
   if (episode?.media) {
-    const audio = honest(el("audio", { preload: "metadata", src: media(data.id, episode.media) })), { segments } = episode, lines = phrases(segments), total = episode.duration;
+    const audio = honest(el("audio", { preload: "none", src: media(data.id, episode.media) })), { segments } = episode, lines = phrases(segments), total = episode.duration;
     const who = el("p", { className: "who" }), line = el("p", { className: "line" });
     const caption = el("div", { className: "caption", "aria-hidden": "true" }, who, line);
     const label = el("span", {}, w.play), clock = el("span", { className: "clock" }, time(total));
@@ -328,7 +328,7 @@ function tieing(data, knot, color) {
   return box;
 }
 function picture(data, story, color) {
-  if (story.photo) return el("img", { className: "photo", src: media(data.id, story.photo), alt: story.caption || story.guest, loading: "lazy", decoding: "async" });
+  if (story.photo) return el("img", { className: "photo", src: media(data.id, story.photo), alt: story.caption || story.guest, loading: data.stories.indexOf(story) < 6 ? "eager" : "lazy", decoding: "async" });
   return el("div", { className: "photo said", vars: { "--c": color[story.id] } }, el("p", {}, `“${(story.takes[0]?.transcript || "").split(/(?<=[.?!])\s/)[0].slice(0, 150)}”`));
 }
 
@@ -366,7 +366,7 @@ function work(data, color) {
   const tell = el("div", { className: "tile tell reveal" }, el("p", { className: "who" }, first.guest), typed, el("p", { className: "asks", vars: { "--i": said.length + 6 } }, first.question));
   const card = el("div", { className: "tile scan" }, el("div", { className: "tent" }, el("p", {}, data.question), el("img", { src: `/qr/${data.id}.svg`, alt: "", loading: "lazy" }), el("small", {}, data.title)));
   const strip = el("div", { className: "tile cutting" }, el("ol", {}, segments.map(s => el("li", { className: s.kind, vars: { "--w": s.seconds, "--c": s.kind === "host" ? "#1b2140" : color[s.story_id] } }, el("b", {}, guest(s.story_id)), el("span", {}, time(s.seconds))))));
-  const fan = el("div", { className: "tile fan" }, data.stories.filter(s => s.photo).slice(0, 4).map((s, i) => el("img", { src: media(data.id, s.photo), alt: s.caption, loading: "lazy", vars: { "--i": i } })));
+  const fan = el("div", { className: "tile fan" }, data.stories.filter(s => s.photo).slice(0, 4).map((s, i) => el("img", { src: media(data.id, s.photo), alt: s.caption, decoding: "async", vars: { "--i": i } })));
   return el("section", { className: "work", id: "how" },
     el("figure", { className: "f1" }, card, caption(...w.scan)), el("figure", { className: "f2" }, tell, caption(...w.speak)),
     el("figure", { className: "f3" }, tieing(data, data.knots[0], color), caption(tieTitle, tieText)),

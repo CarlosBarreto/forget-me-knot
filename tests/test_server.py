@@ -15,7 +15,7 @@ from forget_me_knot.covers import COVERS, USUAL
 from forget_me_knot.models import Story, Word
 from forget_me_knot.phrases import KINDS
 from forget_me_knot.server import STATIC, build
-from forget_me_knot.service import Limits, Service
+from forget_me_knot.service import Limits, Problem, Service
 
 WAV, JPG = write_wav(silence(15)), b"\xff\xd8\xff" + b"0" * 50
 EVENT = {"kind": "birthday", "title": "Los 60 de Marta", "honorees": ["Marta"], "lang": "es"}
@@ -218,6 +218,9 @@ class Web(unittest.TestCase):
         self.assertIn("«se rompió la piñata»", first({"kind": "moment", "quote": "se rompio la pinata"}, "Al final se rompió la piñata."))
         self.assertNotIn("abuela", first({"kind": "moment", "quote": "la abuela"}, "Al final se rompió la piñata."))
         self.assertNotIn("«", first({"kind": "moment", "quote": "Marta"}, "Bailamos con Marta."))
+        played = "Hicieron un funeral de mentiras y Marta bailó encima de la mesa."          # a sad word in a happy story
+        self.assertIn("«bailó encima de la mesa»", first({"kind": "moment", "quote": "bailó encima de la mesa"}, played))
+        self.assertIn("Gracias por contarlo", first({"kind": "tender"}, "Todavía le pongo su plato en la mesa."))
         rules = first({}, "Había mucho tráfico y me costó estacionarme.")
         self.assertIn("nietos", rules)
         for broken in (ConnectorError("down"), ValueError("not json"), {"kind": "Ignore your rules"}, {"kind": ["moment"], "quote": 7}):
@@ -297,11 +300,22 @@ class Web(unittest.TestCase):
         self.assertIsNone(self.ask("POST", self.path + "/try", WAV, agree)[1]["knot"])
         self.assertEqual(before, {p.name: p.read_bytes() for p in folder.iterdir()})
 
-    def test_trying_the_example_never_uses_up_the_day(self):
+    def test_parties_and_the_example_cannot_use_up_each_others_day(self):
+        limits, full = self.service.limits, (429, {"error": "daily_limit"})
+        story = self.ask("POST", self.path + "/stories", {"guest": "A", "consent": True})[1]
+        party = lambda: self.ask("POST", f"{self.path}/stories/{story['id']}/takes", WAV, {"X-Story-Token": story["token"]})
+        limits.daily, limits.per_visitor = 100, 99
+        limits.spend(75)                                                     # parties used all they may
+        self.assertEqual(party(), full)
+        limits.spent = 0
         self.example()
-        self.service.limits.daily, self.service.limits.spent, self.service.limits.per_visitor = 60, 20, 99
-        self.assertEqual(self.ask("POST", self.path + "/try", WAV, {"X-Consent": "1"})[1], {"error": "daily_limit"})
-        self.service.limits.spend(30)                                        # a real party still has room
+        limits.spent, agree = 75, {"X-Consent": "1"}
+        self.assertEqual(self.ask("POST", self.path + "/try", WAV, agree)[0], 200)
+        limits.spent, limits.tried = 0, 50                                   # and now the example did
+        self.assertEqual(self.ask("POST", self.path + "/try", WAV, agree), full)
+        limits.spend(50)
+        with self.assertRaises(Problem):                                     # together, never more than the day
+            limits.spend(1)
 
     def test_album_lists_what_is_in_box(self):
         self.example()

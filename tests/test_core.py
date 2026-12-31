@@ -92,6 +92,26 @@ class Interview(unittest.TestCase):
             asked.append(next_question(party, guest))
         return asked, guest
 
+    def test_a_happy_story_is_not_a_tragedy(self):
+        happy = {"en": ["Marta lost her sandal in the sea and danced barefoot all night.", "She lost her mind when she saw the piñata.",
+                        "That party was sick, we danced all night.", "I miss her cooking, she made mole for everyone.",
+                        "We met by accident at the bus stop.", "The music died and Marta started singing.",
+                        "I almost had a heart attack when she jumped out of the cake.", "We lost the game, but we still talk about the cake.",
+                        "We lost my dad at the airport and found him singing."],
+                 "es": ["Perdimos a mi primo en la pista y apareció bailando.", "Nos conocimos por accidente en la fila.",
+                        "Mi tía trabaja en el hospital y llegó en uniforme a la fiesta.", "Mi hija ya no está chiquita y bailó el vals conmigo.",
+                        "Casi me da un infarto cuando salió del pastel.", "Marta nos dejó bailar en la mesa."]}
+        hurts = {"en": ["We lost my grandfather in March.", "My mom died last year.", "He had a stroke and Marta stayed.",
+                        "I miss him every day.", "She lost her husband and still came.", "My brother is no longer with us."],
+                 "es": ["Mi abuelo falleció en marzo.", "Perdimos a mi abuela el año pasado.", "Le dio un infarto y Marta se quedó con él.",
+                        "Cuando me hospitalizaron, Marta fue diario.", "Perdió a su esposo y aun así vino.", "Mi hermano ya no está con nosotros."]}
+        for said, tender in ((happy, False), (hurts, True)):
+            for lang, texts in said.items():
+                for text in texts:
+                    with self.subTest(text):
+                        words = story("a", "Lupita", text).takes[0].words
+                        self.assertEqual(read_answer(event(lang=lang), words) == "tender", tender)
+
     def test_the_traffic_is_not_the_story(self):
         asked, guest = self.talk(PARKING["es"], "Bailé con mi mamá y nos ganó la risa. " * 5)
         self.assertEqual(asked[0], "¿Y eso fue lo más emocionante, o hay algo del evento que les quieras contar a tus nietos?")

@@ -25,12 +25,15 @@ def _any(*groups):
 
 CLUES = {
     "es": {
-        # Something painful. "Muerto de risa" is not.
-        "tender": _any("murio, murieron, fallec-, falleci-, muerte, funeral, velorio, cancer, quimio-, tumor, infarto, "
-                       "derrame, accidente, hospital-, terapia intensiva, en paz descanse, diagnostic-, divorci-, "
-                       "ya no esta con nosotros, ya no esta aqui, ya no esta, ya no estan, nos dejo, perdi a, perdio a, "
-                       "perdimos a, enferm-, luto, extran- a mi"),
-        "joke": _any(r"(?:muer|mor|muri)\w* de (?:la )?(?:risa|hambre|pena|frio|sueno|calor|nervios|ganas|sed|coraje)"),
+        # Something painful, and only when it is plain: "la perdimos en la pista" and "trabaja en el hospital" are not.
+        "tender": _any("murio, murieron, fallec-, funeral, velorio, en paz descanse, la muerte de, su muerte, cancer, "
+                       "quimio-, tumor, un infarto, un derrame, el derrame, terapia intensiva, internad-, hospitaliz-, "
+                       "estuvo en el hospital, accidente de coche, accidente de auto, accidente de carretera, "
+                       "nos divorciamos, me divorcie, divorciando, mi divorcio, su divorcio, enfermedad, muy enfermo, "
+                       "muy enferma, luto, no esta con nosotros, no estan con nosotros, no esta entre nosotros",
+                       r"(?:perdi|perdio|perdimos) a (?:mi|su|nuestr[oa]) (?:mama|papa|madre|padre|abuel[oa]|espos[oa]|hij[oa]|bebe)(?! (?:en|entre) (?:la|el|una|un))"),
+        "joke": _any(r"(?:muer|mor|muri)\w* de (?:la )?(?:risa|hambre|pena|frio|sueno|calor|nervios|ganas|sed|coraje)",
+                     r"(?:casi|por poco) (?:\w+ )?(?:da|dio|daba) (?:un )?infarto"),
         # Getting there, waiting, paying.
         "aside": _any("trafic-, estacion-, embotella-, valet, fila, filas, taxi, uber, didi, waze, gps, maps, camion, "
                       "caseta, peaje, gasolina, perdi, nos perdimos, no encontr-, boleto-, caro, cara, carisim-, preci-, "
@@ -73,14 +76,16 @@ CLUES = {
         "done": _any("ya es todo, es todo, eso es todo, eso seria todo, nada mas, seria todo, no gracias, paso, ya no"),
     },
     "en": {
-        "tender": _any("died, death, dead, passed away, passing, funeral, cancer, chemo-, tumor, stroke, heart attack, "
-                       "hospital-, hospice, icu, accident, no longer with us, isn t with us, not with us, diagnos-, "
-                       "passed in, passed last, passed this, passed on, passed before, divorc-, miscarriage, grief, grieving, sick, "
-                       "illness, lost my, lost his, lost her, lost our, "
-                       "lost him, we lost, i miss him, i miss her"),
-        "joke": _any(r"(?:died|dead|dying|die) (?:of |from )?(?:laughing|laughter|tired|hungry|embarrass\w*|to|serious|phone|battery)",
-                     r"(?:phone|battery) (?:\w+ )?(?:died|dead)", "dead last",
-                     r"lost (?:my|his|her|our) (?:keys?|phone|coat|jacket|way|bag|wallet|voice|shoes?|ticket|umbrella|signal|spot)"),
+        "tender": _any("died, passed away, funeral, cancer, chemo-, tumor, a stroke, the stroke, heart attack, hospice, "
+                       "in the icu, no longer with us, isn t with us, not with us, diagnosed with, miscarriage, grief, "
+                       "grieving, illness, car accident, car crash, my divorce, our divorce, their divorce, a divorce, "
+                       "got divorced, her death, his death, their death, death of",
+                       r"(?:she|he|who) passed (?:in|last|this|before)", r"(?:was|were|been) in the hospital",
+                       r"i miss (?:him|her)(?: so| every| a lot|$)",
+                       r"lost (?:my|his|her|our|their) (?:mom|mother|dad|father|husband|wife|son|daughter|baby|grandma|grandmother|grandpa|grandfather)(?! (?:in|at|on) (?:the|a))"),
+        "joke": _any(r"(?:died|dying|die) (?:of |from )?(?:laughing|laughter|embarrass\w*|hunger|thirst|to)",
+                     r"(?:phone|battery|car|engine|music|speaker|lights) (?:\w+ )?died",
+                     r"(?:almost|nearly) (?:had|got|gave \w+) a heart attack"),
         "aside": _any("traffic, park-, parking, valet, line, lines, queue, taxi, cab, uber, lyft, waze, gps, maps, bus, "
                       "highway, freeway, exit, toll, gas, got lost, couldn t find, expensive, price-, pricey, pay, paid, "
                       "cost, bathroom-, restroom-, signal, wifi, wi fi, battery, charger, phone, email-, meeting-, "
